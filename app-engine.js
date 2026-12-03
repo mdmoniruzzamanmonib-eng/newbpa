@@ -686,6 +686,7 @@
   let pendingCount = 0;
   let syncRunning = false;
   let syncQueued = false;
+  const PUSH_CHUNK = 5000; // ops per server call: 150k rows = 30 calls instead of 150
   let syncTimer2 = null;
   let authOrgs = [];
   let authResetUser = '';
@@ -774,9 +775,9 @@
       let rejected = [];
       if (ops.length) {
         let done = 0;
-        for (let i = 0; i < ops.length; i += 1000) {
+        for (let i = 0; i < ops.length; i += PUSH_CHUNK) {
           setSyncProg({ phase: `Sending ${done.toLocaleString()}/${ops.length.toLocaleString()}`, pct: Math.round((done / ops.length) * 90) });
-          const chunk = ops.slice(i, i + 1000);
+          const chunk = ops.slice(i, i + PUSH_CHUNK);
           const out = await remote('push', { ops: chunk });
           rejected = rejected.concat(out.rejected || []);
           done += chunk.length;
@@ -2626,7 +2627,9 @@
       const tcs = xc.concernsOf(tgtBank).filter((c) => c && c !== 'Unassigned');
       if (tcs.length) return tcs.join(', ');
     }
-    return String(r.part || '').trim() || String(r.sis || '').trim() || 'Unidentified Concern';
+    // Particulars theke sister concern-er naam: "TO NBL-CD-1778870" -> "NBL-CD-1778870"
+    const fromPart = String(r.part || '').trim().replace(/^(TRANSFER\s+)?(TO|FROM|BY)\s+/i, '').trim();
+    return fromPart || String(r.sis || '').trim() || 'Unidentified Concern';
   }
 
   function findTargetConcern(r, xc) {
@@ -2683,25 +2686,13 @@
       if (!amt) return;
       const hd = String(headOf(r, amode) || '').toUpperCase();
       if (hd.indexOf('SISTER') >= 0) {
-        // sister pairs cross-check theke aase (niche)
+        // every sister-concern row of the selected banks (raw Group = sister balance), matched or not
+        sisPairs.push({ target: sisTargetOf(r, xc), source: nameOf(src), amt });
       } else if (hd.indexOf('INTERBANK') >= 0) {
         const tgt = xc.findCounterpartyBank(r) || String(r.part || '').trim() || 'Unidentified Bank';
         ibPairs.push({ source: nameOf(src), target: nameOf(norm(tgt)), amt });
       }
     });
-
-    // Sister: shudhu matched pair (debit leg + credit leg mile gechhe) post hoy
-    computeTransferCrossCheck(getFilteredEntries({ concern: 'ALL' }))
-      .filter((x) => x.type === 'sister' && x.matched)
-      .forEach((x) => {
-        if (isCr) {
-          const key = norm(x.creditRow.ledger);
-          if (selKeys.includes(key)) sisPairs.push({ target: x.fromConcern, source: nameOf(key), amt: x.creditRow.cr });
-        } else {
-          const key = norm(x.debitRow.ledger);
-          if (selKeys.includes(key)) sisPairs.push({ target: x.toConcern, source: nameOf(key), amt: x.debitRow.dr });
-        }
-      });
 
     const periodText = (period.from || period.to)
       ? `${period.from || 'Start'} to ${period.to || 'Latest'}`
