@@ -1,0 +1,477 @@
+<!DOCTYPE html><html lang="en" data-theme="aqua"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0066d6">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bank Posting">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<title>Bank Posting Analyzer</title>
+<style>
+:root{--rail:76px;--open:240px;--radius:22px;--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.56,.64,1);--base:#eef2ff;--b1:#a5d8ff;--b2:#d0bfff;--b3:#ffd6e7;--glass:rgba(255,255,255,.56);--glass-2:rgba(255,255,255,.9);--stroke:rgba(255,255,255,.78);--ink:#1d1d1f;--muted:#55555b;--accent:#0066d6;--accent2:#4f46e5;--danger:#d92d20;--ok:#15803d;--warn:#b45309;--row:rgba(10,132,255,.07);--shadow:0 12px 40px rgba(31,38,135,.14);--line:rgba(60,60,67,.12);--chip:rgba(10,132,255,.14);--chip-ink:#084ea8}
+[data-theme="midnight"]{--base:#070a14;--b1:#1e3a8a;--b2:#6d28d9;--b3:#0e7490;--glass:rgba(255,255,255,.07);--glass-2:rgba(24,29,48,.94);--stroke:rgba(255,255,255,.14);--ink:#f5f5f7;--muted:#9aa3b5;--accent:#64d2ff;--accent2:#bf5af2;--danger:#ff6961;--ok:#32d74b;--warn:#fbbf24;--row:rgba(100,210,255,.08);--shadow:0 16px 50px rgba(0,0,0,.45);--line:rgba(255,255,255,.1);--chip:rgba(100,210,255,.16);--chip-ink:#9be7ff}
+[data-theme="sunset"]{--base:#fff4ec;--b1:#ffd1a9;--b2:#ffadd2;--b3:#ffe29f;--glass:rgba(255,255,255,.58);--glass-2:rgba(255,255,255,.9);--stroke:rgba(255,255,255,.8);--ink:#2b1a14;--muted:#8a6a5e;--accent:#ff6b35;--accent2:#ff3d7f;--danger:#d92d20;--ok:#12b76a;--warn:#b45309;--row:rgba(255,107,53,.08);--shadow:0 12px 40px rgba(180,80,40,.16);--line:rgba(120,60,40,.12);--chip:rgba(255,107,53,.16);--chip-ink:#b5381a}
+[data-theme="mint"]{--base:#effcf8;--b1:#b2f7ef;--b2:#c7ecee;--b3:#dff9fb;--glass:rgba(255,255,255,.54);--glass-2:rgba(255,255,255,.9);--stroke:rgba(255,255,255,.8);--ink:#0b2e2a;--muted:#5b7f78;--accent:#00b894;--accent2:#0984e3;--danger:#e0245e;--ok:#00b894;--warn:#b45309;--row:rgba(0,184,148,.08);--shadow:0 12px 40px rgba(0,120,100,.14);--line:rgba(0,80,70,.12);--chip:rgba(0,184,148,.16);--chip-ink:#00694f}
+[data-theme="ledger"]{--radius:14px;--base:#f4f7fb;--b1:transparent;--b2:transparent;--b3:transparent;--glass:#ffffff;--glass-2:#f8fafc;--stroke:#dce3ed;--ink:#0f172a;--muted:#475569;--accent:#00355f;--accent2:#004d88;--danger:#ba1a1a;--ok:#15803d;--warn:#b45309;--row:#eef4fb;--shadow:0 1px 3px rgba(15,23,42,.06);--line:#e2e8f0;--chip:#d2e4ff;--chip-ink:#00355f}
+[data-theme="ledger-dark"]{--radius:14px;--base:#0b1220;--b1:transparent;--b2:transparent;--b3:transparent;--glass:#111a2c;--glass-2:#172238;--stroke:#24324b;--ink:#e2e8f0;--muted:#94a3b8;--accent:#1d6fa5;--accent2:#3b82f6;--danger:#f87171;--ok:#4ade80;--warn:#fbbf24;--row:#1b2842;--shadow:0 2px 8px rgba(0,0,0,.35);--line:#24324b;--chip:#1e3a5f;--chip-ink:#93c5fd}
+[data-theme="ledger"] body::before,[data-theme="ledger-dark"] body::before{opacity:0!important;animation:none!important}
+[data-theme="ledger"] .btn,[data-theme="ledger-dark"] .btn,[data-theme="ledger"] .nav button.active,[data-theme="ledger"] .seg button.on,[data-theme="ledger-dark"] .nav button.active,[data-theme="ledger-dark"] .seg button.on{background:var(--accent);box-shadow:none}
+[data-theme="ledger"] .kpi b,[data-theme="ledger-dark"] .kpi b{background:none;-webkit-background-clip:initial;background-clip:initial;color:var(--accent)}
+[data-theme="ledger-dark"] .kpi b{color:#7cc4ff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--base);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Noto Sans Bengali",sans-serif;-webkit-font-smoothing:antialiased;overscroll-behavior-y:contain}
+body::before{content:"";position:fixed;inset:-15%;z-index:0;pointer-events:none;background:radial-gradient(40% 40% at 18% 28%,var(--b1),transparent 70%),radial-gradient(38% 38% at 82% 18%,var(--b2),transparent 70%),radial-gradient(42% 42% at 62% 92%,var(--b3),transparent 70%);filter:blur(40px);opacity:.9;animation:drift 22s var(--ease) infinite alternate}
+@keyframes drift{from{transform:translate3d(-2%,-1%,0) scale(1)}to{transform:translate3d(3%,2%,0) scale(1.06)}}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{width:100%;padding:10px 13px;border-radius:14px;border:1px solid var(--line);background:var(--glass-2);transition:box-shadow .25s,border-color .25s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 22%,transparent)}
+input:not([type="password"]):not([type="url"]):not([type="email"]):not([type="date"]):not([type="number"]),textarea,select{text-transform:uppercase}
+#clUrl,#gdUrl,#wlDriveUrl,#setEmail,#regEmail,#rqEmail,#fpEmail,#asEmail,#bkUserDriveUrl{text-transform:none}
+input[type="checkbox"]{width:17px;height:17px;padding:0;accent-color:var(--accent);cursor:pointer}
+label{display:block;font-size:12.5px;color:var(--muted);font-weight:500}
+label input,label select,label textarea{margin-top:6px;color:var(--ink)}
+.muted{color:var(--muted);font-size:13px}.grow{flex:1}[hidden]{display:none!important}
+body.app-locked .app{display:none!important}
+.glass,aside,header,.card,.kpi,.modal .sheet,.toast{background:var(--glass);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);border:1px solid var(--stroke);box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.35)}
+.app{position:relative;z-index:1;height:100vh;height:100dvh;overflow:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+aside{position:absolute;left:12px;top:calc(12px + env(safe-area-inset-top));bottom:calc(12px + env(safe-area-inset-bottom));width:var(--rail);border-radius:28px;overflow:hidden;z-index:50;display:flex;flex-direction:column;transition:width .3s var(--ease);padding-bottom:10px}
+aside.open{width:var(--open);box-shadow:0 24px 60px rgba(0,0,0,.22)}
+.brand{height:64px;display:flex;align-items:center;gap:14px;padding:0 22px;font-weight:650;white-space:nowrap;flex-shrink:0;cursor:pointer}
+.brand .logo{width:34px;height:34px;flex-shrink:0;border-radius:11px;overflow:hidden;display:grid;place-items:center;background:#fff;border:1px solid var(--stroke)}
+.brand .logo img{width:100%;height:100%;object-fit:cover;display:block}
+.nav{display:flex;flex-direction:column;gap:6px;padding:6px 10px;flex:1;overflow-y:auto;overflow-x:hidden}
+.nav-foot{display:flex;flex-direction:column;gap:4px;padding:8px 10px 0;border-top:1px solid var(--line);flex-shrink:0}
+.nav button,.nav-foot button{display:flex;align-items:center;gap:14px;background:transparent;border:0;padding:11px 14px;border-radius:16px;cursor:pointer;text-align:left;white-space:nowrap;transition:background .2s,transform .15s}
+.nav button:hover,.nav-foot button:hover{background:color-mix(in srgb,var(--accent) 12%,transparent);transform:translateX(3px)}
+.nav button.active{background:linear-gradient(120deg,var(--accent),var(--accent2));color:#fff;box-shadow:0 10px 24px color-mix(in srgb,var(--accent) 38%,transparent)}
+.nav-foot button.danger-nav{color:var(--danger)}
+.nav svg,.nav-foot svg{width:22px;height:22px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.nav span,.nav-foot span,.brand span{opacity:0;transform:translateX(-6px);transition:opacity .2s,transform .25s;font-size:14.5px}
+aside.open .nav span,aside.open .nav-foot span,aside.open .brand span{opacity:1;transform:none}
+.main{margin-left:calc(var(--rail) + 24px);height:100%;display:flex;flex-direction:column;min-width:0;padding:12px 12px 12px 0;transition:margin-left .3s var(--ease)}
+body.pinned .main{margin-left:calc(var(--open) + 24px)}
+body.focus aside{display:none}body.focus .main{margin-left:12px}
+header{min-height:58px;flex-shrink:0;border-radius:20px;display:flex;align-items:center;gap:10px;padding:8px 14px 8px 16px;margin-bottom:12px;flex-wrap:wrap}
+header strong{font-size:16px;font-weight:650}
+header .chip{white-space:nowrap;padding:5px 10px;font-size:12px}
+.btn,.iconbtn{border-radius:999px;padding:9px 16px;cursor:pointer;white-space:nowrap;font-weight:550;font-size:14px;border:0;transition:transform .16s,filter .2s}
+.btn{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 92%,#fff),var(--accent));color:#fff;box-shadow:0 8px 20px color-mix(in srgb,var(--accent) 35%,transparent)}
+.btn:hover{filter:brightness(1.06)}.btn:active,.iconbtn:active{transform:scale(.95)}.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.ghost{background:var(--glass-2);color:var(--ink);border:1px solid var(--stroke)}
+.btn.danger{background:color-mix(in srgb,var(--danger) 14%,transparent);color:#b42318}
+.btn.danger-solid{background:linear-gradient(180deg,#ff6b63,var(--danger));color:#fff}
+.iconbtn{background:var(--glass-2);color:var(--ink);border:1px solid var(--stroke)}.iconbtn.on{background:var(--accent);color:#fff}
+.swatch{width:20px;height:20px;border-radius:50%;border:2px solid #fff;cursor:pointer;background:var(--sw)}
+.s-aqua{--sw:linear-gradient(135deg,#0a84ff,#5e5ce6)}.s-midnight{--sw:linear-gradient(135deg,#0b1020,#64d2ff)}.s-sunset{--sw:linear-gradient(135deg,#ff6b35,#ff3d7f)}.s-mint{--sw:linear-gradient(135deg,#00b894,#0984e3)}.s-ledger{--sw:linear-gradient(135deg,#00355f,#d2e4ff)}.s-ledger-dark{--sw:linear-gradient(135deg,#0b1220,#1d6fa5)}
+.content{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:4px 4px 24px;scrollbar-width:thin}
+.view{display:none}.view.active{display:block;animation:viewIn .25s var(--ease) both}
+@keyframes viewIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.card{border-radius:var(--radius);padding:20px;margin-bottom:16px}
+.card h3{margin:0 0 14px;font-size:16px;font-weight:650}
+.toolbar{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}.toolbar h2{margin:0;font-size:22px;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row.end{justify-content:flex-end}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:16px}
+.kpi{border-radius:var(--radius);padding:18px 20px}.kpi b{display:block;font-size:24px;margin-top:6px;font-weight:700;font-variant-numeric:tabular-nums;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.kpi .muted{font-size:12px;text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px;min-height:30px;align-items:center}
+.chip{padding:6px 12px;border-radius:999px;background:var(--chip);color:var(--chip-ink);font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.banner{padding:12px 14px;border-radius:16px;background:color-mix(in srgb,var(--glass-2) 70%,transparent);border:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.tablewrap{overflow:auto;-webkit-overflow-scrolling:touch;max-height:60vh;border-radius:16px;border:1px solid var(--line);background:color-mix(in srgb,var(--glass-2) 60%,transparent)}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:13.5px}
+th,td{padding:10px 12px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;z-index:1;background:var(--glass-2);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:650}
+tbody tr{content-visibility:auto;contain-intrinsic-size:auto 38px}
+tbody tr:hover{background:var(--row)}tbody tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.sub td{font-weight:650;background:color-mix(in srgb,var(--accent) 6%,transparent)}
+tr.zero td{color:var(--muted);opacity:.55}
+td.wrap{white-space:normal;min-width:180px}
+.del{width:30px;height:30px;padding:0;border-radius:50%;border:0;cursor:pointer;background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger);font-size:13px}
+.modal{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:rgba(10,12,22,.32);backdrop-filter:blur(10px);opacity:0;pointer-events:none;transition:opacity .25s}
+.modal.show{opacity:1;pointer-events:auto}
+.modal .sheet{width:min(500px,calc(100vw - 24px));max-height:90dvh;overflow-y:auto;border-radius:26px;padding:24px;background:var(--glass-2);transform:scale(.92);transition:transform .3s var(--spring)}
+.modal.show .sheet{transform:none}.modal .sheet.wide{width:min(920px,calc(100vw - 24px))}
+.modal h3{margin:0 0 8px;font-size:18px;font-weight:700}.modal p{margin:0 0 16px;line-height:1.5}
+#toasts{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;z-index:200}
+.toast{border-radius:16px;padding:12px 16px;display:flex;align-items:center;gap:10px;min-width:240px;font-size:14px;font-weight:550;transform:translateX(120%);opacity:0;transition:transform .35s var(--spring),opacity .25s}
+.toast.in{transform:none;opacity:1}.toast.out{transform:translateX(120%);opacity:0}
+.toast .dot{width:10px;height:10px;border-radius:50%;background:var(--ok)}.toast.error .dot{background:var(--danger)}
+.filebtn{position:relative;overflow:hidden;display:inline-flex;align-items:center}.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.seg{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--glass-2);border:1px solid var(--stroke);flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:7px 14px;border-radius:999px;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted)}
+.seg button.on{background:linear-gradient(120deg,var(--accent),var(--accent2));color:#fff}
+.pos{color:var(--ok);font-weight:600}.neg{color:var(--danger);font-weight:600}
+.picks{display:grid;gap:10px}.pick{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:12px 16px;border-radius:16px;cursor:pointer;background:color-mix(in srgb,var(--glass-2) 65%,transparent);border:1px solid var(--line)}
+#attList{display:flex;flex-wrap:wrap;gap:12px}.att{width:165px;padding:10px;border-radius:18px;display:flex;flex-direction:column;gap:6px;position:relative;background:var(--glass-2);border:1px solid var(--stroke)}
+.att img,.att video{width:100%;height:96px;object-fit:cover;border-radius:12px;background:var(--row)}.att .fileicon{height:96px;display:grid;place-items:center;font-size:38px;background:var(--row);border-radius:12px}
+.attname{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.att .del{position:absolute;top:8px;right:8px}
+.tag{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:650}
+.tag.bank{background:rgba(48,209,88,.18);color:#15803d}.tag.coa{background:rgba(255,159,10,.2);color:#b45309}.tag.unknown{background:rgba(142,142,147,.2);color:var(--muted)}
+.checkpill{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:var(--glass-2);border:1px solid var(--line);cursor:pointer;color:var(--ink);font-size:13px}
+.win-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-24px -24px 18px;padding:11px 16px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 12%,var(--glass-2)),var(--glass-2));border-radius:20px 20px 0 0;font-weight:700;font-size:13.5px}
+.win-x{border:0;background:transparent;color:var(--muted);width:28px;height:28px;border-radius:8px;cursor:pointer;font-size:16px;display:grid;place-items:center}
+.wiz-grid{display:grid;grid-template-columns:210px 1fr;gap:14px;margin-bottom:14px}.wiz-box{padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:color-mix(in srgb,var(--glass-2) 60%,transparent)}
+.wiz-box h4{margin:0 0 10px;font-size:12.5px;color:var(--muted);text-transform:uppercase}.wiz-rad{display:flex;align-items:center;gap:8px;padding:5px 4px;font-size:13px;cursor:pointer;margin:0;color:var(--ink)}
+@media(max-width:700px){.wiz-grid{grid-template-columns:1fr}}
+#bgLayer{position:fixed;inset:0;z-index:0;background-size:cover;background-position:center;opacity:0;pointer-events:none;transition:opacity .5s}
+body.has-bg::before{opacity:.42!important}body.has-bg #bgLayer{opacity:.32;filter:blur(4px)}body.has-bg.on-home #bgLayer{opacity:.85;filter:none}
+.theme-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.theme-opt{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--glass-2);cursor:pointer;font-size:13px;font-weight:600}
+.theme-opt.on{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.exec-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px;padding:20px 24px;border-radius:var(--radius);background:var(--glass);border:1px solid var(--stroke);box-shadow:var(--shadow)}
+.exec-greet{margin:0;font-size:clamp(22px,2.4vw,30px);font-weight:800}.exec-sub{margin:4px 0 0;color:var(--muted);font-size:13.5px}
+.exec-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
+.exec-stat{padding:18px 20px;border-radius:20px;background:var(--glass);border:1px solid var(--stroke);box-shadow:var(--shadow)}
+.exec-stat .lbl{font-size:12px;font-weight:650;color:var(--muted);text-transform:uppercase}.exec-stat .val{font-size:clamp(20px,2vw,26px);font-weight:800;margin:6px 0}.exec-stat .sub{font-size:12px;color:var(--muted)}
+.exec-grid{display:grid;grid-template-columns:1.55fr 1fr;gap:16px;align-items:stretch}.exec-col{display:flex;flex-direction:column;gap:16px}
+.exec-dark{padding:22px;border-radius:var(--radius);background:linear-gradient(155deg,#0b1326 0%,#132242 55%,#0e1b35 100%);color:#f8fafc;border:1px solid rgba(148,163,184,.2);display:flex;flex-direction:column;justify-content:space-between;gap:16px}
+@media(max-width:1020px){.exec-stats{grid-template-columns:repeat(2,1fr)}.exec-grid{grid-template-columns:1fr}}
+@media(max-width:560px){.exec-stats{grid-template-columns:1fr}}
+.bg-thumb{width:56px;height:38px;border-radius:10px;object-fit:cover;border:1px solid var(--line)}
+.guide-step{padding:11px 13px;border-radius:14px;background:color-mix(in srgb,var(--glass-2) 72%,transparent);border:1px solid var(--line);margin-bottom:8px}
+.guide-step b{display:block;font-size:13.5px;margin-bottom:3px}.guide-step span{font-size:12.5px;color:var(--muted);line-height:1.45;display:block}
+.user-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--glass-2) 70%,transparent);border:1px solid var(--line);margin-bottom:8px;flex-wrap:wrap}
+th.col-concern,td.col-concern{background:rgba(59,130,246,.13)!important;color:#1e3a8a!important}
+th.col-debited,td.col-debited{background:rgba(16,185,129,.15)!important;color:#065f46!important;font-weight:700}
+[data-theme="midnight"] th.col-concern,[data-theme="midnight"] td.col-concern,[data-theme="ledger-dark"] th.col-concern,[data-theme="ledger-dark"] td.col-concern{background:rgba(59,130,246,.22)!important;color:#bfdbfe!important}
+[data-theme="midnight"] th.col-debited,[data-theme="midnight"] td.col-debited,[data-theme="ledger-dark"] th.col-debited,[data-theme="ledger-dark"] td.col-debited{background:rgba(16,185,129,.22)!important;color:#a7f3d0!important}
+.multi-drop{position:relative;display:inline-block}
+.multi-menu{position:absolute;top:calc(100% + 6px);right:0;min-width:260px;max-height:290px;overflow-y:auto;padding:10px;border-radius:16px;background:var(--glass-2);backdrop-filter:blur(20px);border:1px solid var(--stroke);box-shadow:0 16px 40px rgba(0,0,0,.18);z-index:40}
+.multi-item{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:10px;cursor:pointer;font-size:13px;color:var(--ink)}
+.exec-rep-banner{background:linear-gradient(135deg,#173561 0%,#0d2140 100%);color:#fff;padding:16px 20px;border-radius:16px 16px 0 0;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border-bottom:2px solid #29528f}
+.exec-rep-title{margin:0;font-size:17px;font-weight:800;text-transform:uppercase;color:#fff}.exec-rep-sub{margin:4px 0 0;font-size:12px;color:#cbd5e1;font-weight:600}
+.exec-rep-pills{display:flex;gap:8px;flex-wrap:wrap}.exec-rep-pill{padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);font-size:12px;font-weight:650;color:#f8fafc}
+.exec-matrix-wrap{overflow:auto;-webkit-overflow-scrolling:touch;max-height:66vh;border:1px solid #cbd5e1;border-top:0;border-radius:0 0 16px 16px;background:#fff}
+.exec-matrix{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px;color:#0f172a}
+.exec-matrix th,.exec-matrix td{padding:8px 11px;border-bottom:1px solid #e2e8f0;border-right:1px solid #e2e8f0;white-space:nowrap}
+.exec-matrix thead th{position:sticky;top:0;z-index:4;background:#e8f2e4;color:#143022;font-weight:750;text-align:right;border-bottom:2px solid #94a3b8;min-width:128px}
+.exec-matrix thead th.col-sl,.exec-matrix thead th.col-head{background:#dce7f7;color:#0f2744;text-align:left}
+.exec-matrix thead th.col-tot{background:#cfe0f5;color:#0f2744;border-right:2px solid #94a3b8}
+.exec-matrix thead th.col-sl{left:0;z-index:6;min-width:46px;text-align:center}.exec-matrix thead th.col-head{left:46px;z-index:6;min-width:210px}.exec-matrix thead th.col-tot{left:256px;z-index:6;min-width:130px}
+.exec-matrix tbody td.col-sl{position:sticky;left:0;z-index:2;background:#f8fafc;text-align:center;color:#64748b;font-weight:600}
+.exec-matrix tbody td.col-head{position:sticky;left:46px;z-index:2;background:#f8fafc;font-weight:700;color:#0f2744;white-space:normal;min-width:210px}
+.exec-matrix tbody td.col-tot{position:sticky;left:256px;z-index:2;background:#eef4fc;font-weight:800;color:#0f2744;border-right:2px solid #94a3b8;text-align:right}
+.exec-matrix tbody td.num-cell{text-align:right;font-variant-numeric:tabular-nums}.exec-matrix tbody td.num-cell.clickable{cursor:pointer}.exec-matrix tbody td.num-cell.clickable:hover{color:#1d4ed8;text-decoration:underline}
+.exec-matrix tbody td.num-zero{text-align:right;color:#cbd5e1}
+.exec-matrix tfoot td{position:sticky;bottom:0;z-index:3;background:#dce7f7;color:#0f2744;font-weight:800;border-top:2px solid #64748b;text-align:right}
+.exec-matrix tfoot td.col-sl{left:0;z-index:5;text-align:center}.exec-matrix tfoot td.col-head{left:46px;z-index:5;text-align:left}.exec-matrix tfoot td.col-tot{left:256px;z-index:5;background:#c6daf3}
+.exec-bank-sub{display:block;font-size:10.5px;color:#475569;margin-top:2px;font-family:monospace}
+[data-theme="midnight"] .exec-matrix-wrap,[data-theme="ledger-dark"] .exec-matrix-wrap{background:#0f172a;border-color:#334155}
+[data-theme="midnight"] .exec-matrix,[data-theme="ledger-dark"] .exec-matrix{color:#e2e8f0}
+[data-theme="midnight"] .exec-matrix thead th,[data-theme="ledger-dark"] .exec-matrix thead th{background:#16302b;color:#a7f3d0}
+[data-theme="midnight"] .exec-matrix thead th.col-sl,[data-theme="midnight"] .exec-matrix thead th.col-head,[data-theme="midnight"] .exec-matrix thead th.col-tot,[data-theme="ledger-dark"] .exec-matrix thead th.col-sl,[data-theme="ledger-dark"] .exec-matrix thead th.col-head,[data-theme="ledger-dark"] .exec-matrix thead th.col-tot{background:#1e293b;color:#93c5fd}
+[data-theme="midnight"] .exec-matrix tbody td.col-sl,[data-theme="midnight"] .exec-matrix tbody td.col-head,[data-theme="ledger-dark"] .exec-matrix tbody td.col-sl,[data-theme="ledger-dark"] .exec-matrix tbody td.col-head{background:#111827;color:#e2e8f0}
+[data-theme="midnight"] .exec-matrix tbody td.col-tot,[data-theme="ledger-dark"] .exec-matrix tbody td.col-tot{background:#172554;color:#bfdbfe}
+[data-theme="midnight"] .exec-matrix tfoot td,[data-theme="ledger-dark"] .exec-matrix tfoot td{background:#1e293b;color:#93c5fd}
+@media (max-width:760px){
+  :root{--rail:56px}
+  body::before{animation:none;filter:blur(22px)}
+  .glass,aside,header,.card,.kpi,.toast{backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+  aside{left:6px;top:calc(6px + env(safe-area-inset-top));bottom:calc(6px + env(safe-area-inset-bottom));border-radius:20px}
+  aside .brand{padding:0 11px;height:54px}
+  aside .nav,aside .nav-foot{padding-left:6px;padding-right:6px}
+  aside .nav button,aside .nav-foot button{padding:10px 11px}
+  aside.open,body.pinned aside{width:min(250px,80vw);z-index:70;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+  aside.open span,body.pinned aside span{opacity:1;transform:none}
+  .grid{grid-template-columns:1fr}
+  .main,body.pinned .main{margin-left:calc(var(--rail) + 12px);padding:6px 6px 6px 0}
+  header{padding:6px 10px;gap:6px;margin-bottom:8px;border-radius:16px}
+  header .chip{padding:4px 8px;font-size:11px}
+  header .muted{display:none}
+  .card{padding:14px;border-radius:18px}
+  .exec-head{padding:14px 16px}
+  .exec-matrix thead th.col-head,.exec-matrix tbody td.col-head,.exec-matrix tfoot td.col-head{min-width:140px}
+  .exec-matrix thead th.col-tot,.exec-matrix tbody td.col-tot,.exec-matrix tfoot td.col-tot{left:186px;min-width:105px}
+}
+#appSplash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;background:radial-gradient(circle at 50% 36%,#142c52 0%,#081224 68%,#040812 100%);color:#e2e8f0;transition:opacity .38s,visibility .38s}
+#appSplash.hide{opacity:0;visibility:hidden;pointer-events:none}
+.splash-stage{padding:14px;border-radius:28px;background:#ffffff;box-shadow:0 0 54px rgba(56,189,248,.34),0 18px 42px rgba(0,0,0,.45);display:grid;place-items:center;text-align:center;max-width:min(310px,82vw)}
+.splash-stage img{display:block;width:100%;max-width:250px;height:auto;max-height:48vh;object-fit:contain;border-radius:18px}
+.splash-hud{width:min(360px,86vw);display:flex;flex-direction:column;gap:8px;font-family:monospace}
+.splash-row{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:#7dd3fc}
+.splash-pct{font-size:15px;font-weight:800;color:#34d399}
+.splash-bar{height:14px;padding:2px;border-radius:6px;background:rgba(15,23,42,.88);border:1px solid rgba(56,189,248,.48);overflow:hidden}
+.splash-fill{height:100%;width:0%;border-radius:4px;background:repeating-linear-gradient(90deg,#38bdf8 0px,#38bdf8 10px,#0ea5e9 10px,#0ea5e9 13px)}
+#roboProgOverlay{position:fixed;inset:0;z-index:9998;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(4,9,20,.68);backdrop-filter:blur(8px)}
+#roboProgOverlay.show{display:flex}
+.robo-log{max-height:220px;overflow:auto;margin-top:12px;padding:8px 10px;border-radius:10px;background:rgba(2,6,23,.55);font-family:monospace;font-size:11.5px;line-height:1.55;text-align:left;white-space:pre-wrap}
+.robo-log .ok{color:#86efac}.robo-log .bad{color:#fca5a5}
+.robo-msg{font-size:12.5px;color:#cbd5e1;margin:12px 0 0;font-family:sans-serif;min-height:0}
+.robo-foot{display:flex;justify-content:flex-end;margin-top:14px}
+.robo-card{width:min(420px,92vw);padding:20px 22px;border-radius:20px;background:radial-gradient(circle at 50% 0%,#142c52 0%,#081224 72%,#050b16 100%);border:1px solid rgba(56,189,248,.42);color:#e2e8f0;font-family:monospace}
+.robo-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;font-size:11px;color:#7dd3fc;text-transform:uppercase}
+.robo-time{padding:3px 9px;border-radius:999px;background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.35);color:#bae6fd;font-weight:700}
+.robo-title{font-size:13.5px;font-weight:700;color:#fff;margin-bottom:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:sans-serif}
+.smart-combo{position:relative;display:block}.smart-combo input{padding-right:34px}
+.smart-combo-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:24px;height:24px;border:0;border-radius:8px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font-size:12px;font-weight:800;cursor:pointer;display:grid;place-items:center}
+.smart-combo-menu{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:2500;max-height:220px;overflow-y:auto;border-radius:14px;background:var(--glass-2);border:1px solid var(--line);box-shadow:0 16px 38px rgba(0,0,0,.32);padding:5px;display:none}
+.smart-combo-menu.show{display:block}.smart-combo-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:9px;font-size:12.5px;cursor:pointer;color:var(--ink)}
+.smart-combo-item:hover,.smart-combo-item.active{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+.smart-combo-tag{font-size:10px;padding:2px 6px;border-radius:999px;background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok);font-weight:700}
+.smart-combo-add{color:var(--accent);font-weight:700;border-top:1px dashed var(--line);margin-top:3px;padding-top:8px}
+.xl-th-wrap{display:inline-flex;align-items:center;gap:6px}.xl-filter-btn{width:20px;height:20px;border-radius:6px;border:1px solid var(--line);background:var(--glass-2);color:var(--muted);font-size:11px;display:inline-grid;place-items:center;cursor:pointer;padding:0}.xl-filter-btn.on{background:var(--accent);color:#fff}
+.xl-filter-pop{position:fixed;z-index:3500;width:250px;border-radius:14px;background:var(--glass-2);border:1px solid var(--line);box-shadow:0 18px 42px rgba(0,0,0,.38);padding:10px;display:flex;flex-direction:column;gap:8px;color:var(--ink)}
+.xl-filter-sort{display:grid;grid-template-columns:1fr 1fr;gap:6px}.xl-filter-list{max-height:190px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:4px}
+.xl-filter-item{display:flex;align-items:center;gap:8px;font-size:12px;padding:4px 6px;border-radius:7px;cursor:pointer;color:var(--ink);margin:0}
+.xl-filter-item input[type="checkbox"]{width:15px;height:15px;margin:0;flex:0 0 auto}.xl-filter-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fw-win{position:fixed;z-index:2200;width:min(640px,95vw);border-radius:16px;background:var(--glass-2);border:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.42);overflow:hidden;color:var(--ink)}
+.fw-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;background:linear-gradient(90deg,#1e3a8a,#3b82f6 55%,#1e40af);color:#fff;font-size:13px;font-weight:700;cursor:grab}
+.fw-bar.pinned{cursor:default}.fw-ctrls{display:flex;align-items:center;gap:5px}.fw-ctrl{width:26px;height:24px;border-radius:6px;border:1px solid rgba(255,255,255,.32);background:rgba(255,255,255,.14);color:#fff;font-size:12px;font-weight:800;cursor:pointer;display:grid;place-items:center}
+.fw-ctrl.on{background:#f59e0b;color:#111827}.fw-ctrl.close:hover{background:#ef4444}.fw-body{padding:14px 16px}
+.fw-chathead{position:fixed;left:16px;bottom:16px;z-index:2250;width:54px;height:54px;border-radius:999px;border:2px solid rgba(255,255,255,.45);background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;box-shadow:0 12px 28px rgba(37,99,235,.48);cursor:pointer;display:grid;place-items:center;font-size:22px}
+.fw-chathead-dot{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;border-radius:999px;background:#10b981;color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center;padding:0 4px;border:2px solid #fff}
+</style>
+</head>
+<body>
+<div id="appSplash" role="status" aria-label="Loading Bank Posting Analyzer">
+  <div class="splash-stage">
+    <img src="./splash-logo.png" alt="Md. Moniruzzaman Monib">
+  </div>
+  <div class="splash-hud">
+    <div class="splash-row"><span id="splashMsg">INITIALIZING SYSTEM...</span><span id="splashPct" class="splash-pct">0%</span></div>
+    <div class="splash-bar"><div id="splashFill" class="splash-fill"></div></div>
+  </div>
+</div>
+<script>
+(function(){
+  const el=document.getElementById('appSplash'), fill=document.getElementById('splashFill'), pct=document.getElementById('splashPct'), msg=document.getElementById('splashMsg');
+  if(!el||!fill||!pct) return;
+  const dur=2000, t0=performance.now();
+  const steps=[[0,'INITIALIZING CORE...'],[30,'OPENING OFFLINE DB...'],[65,'CALIBRATING RULES...'],[90,'LAUNCHING INTERFACE...'],[100,'SYSTEM READY']];
+  function tick(now){
+    const p=Math.min(1,(now-t0)/dur), v=Math.round(p*100);
+    fill.style.width=v+'%'; pct.textContent=v+'%';
+    for(let i=steps.length-1;i>=0;i--){ if(v>=steps[i][0]){ msg.textContent=steps[i][1]; break; } }
+    if(p<1) requestAnimationFrame(tick);
+    else setTimeout(()=>{ el.classList.add('hide'); setTimeout(()=>{ el.style.display='none'; },380); },60);
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+<div id="bgLayer" aria-hidden="true"></div>
+<div class="app">
+  <aside id="side">
+    <div class="brand" id="brandHome" title="Home Dashboard">
+      <div class="logo"><img src="./icon-192.png" alt="Logo"></div>
+      <span>Posting Analyzer</span>
+    </div>
+    <nav class="nav">
+      <button data-view="home" class="active"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Dashboard</span></button>
+      <button data-view="summary"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M3 10h18M9 4v16"/></svg><span>Bank Analysis Report</span></button>
+      <button data-view="custom"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Custom Analysis Report</span></button>
+      <button data-view="recon"><svg viewBox="0 0 24 24"><path d="M4 7h7M4 17h7M13 7h7M13 17h7"/><path d="M11 7l2 5-2 5"/></svg><span>Reconciliation</span></button>
+      <button data-view="entry"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Input Data</span></button>
+      <button data-view="banks"><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6M5 10v9M9 10v9M15 10v9M19 10v9M3 21h18"/></svg><span>Bank Account Setup</span></button>
+      <button data-view="reports"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span>Export Data</span></button>
+    </nav>
+    <div class="nav-foot">
+      <button data-view="settings" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
+      <button id="navChangeConcernBtn" type="button"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg><span>Change Concern</span></button>
+      <button id="navLogoutBtn" type="button" class="danger-nav"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span>Log Out</span></button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header>
+      <button class="iconbtn" id="pin" title="Sidebar pin / unpin">☰</button>
+      <strong id="ttl">Data Entry</strong>
+      <div class="seg" id="analysisModeSeg" style="margin-left:6px;padding:3px;gap:2px">
+        <button type="button" data-amode="debit" class="on" style="padding:5px 11px;font-size:12px">Debit Analysis</button>
+        <button type="button" data-amode="credit" style="padding:5px 11px;font-size:12px">Credit Analysis</button>
+      </div>
+      <span class="grow"></span>
+      <button type="button" class="chip" id="activeUserBadge" style="border:0;cursor:pointer">👤 MONIB</button>
+      <button type="button" class="chip" id="notifBtn" style="border:0;cursor:pointer;background:color-mix(in srgb,var(--danger) 14%,transparent);color:#9f1239">🔔 0</button>
+      <button type="button" class="chip" id="activeConcBadge" style="border:0;cursor:pointer">Concern: All</button>
+      <button type="button" class="chip" id="periodWizardBtn" style="border:0;cursor:pointer">📅 All Dates</button>
+      <span id="status" class="muted"></span>
+      <span class="chip" id="idSummary"></span>
+      <button type="button" class="chip" id="backupBadge" style="border:0;cursor:pointer" title="Offline Storage & Drive Auto-Sync">☁ Drive Ready</button>
+      <button class="iconbtn" id="hdrSettingsBtn" title="Settings & Customization">⚙</button>
+    </header>
+
+    <div class="content">
+      <section id="v-home" class="view">
+        <div class="exec-head">
+          <div><h1 class="exec-greet" id="homeGreet">Welcome Back</h1><p class="exec-sub" id="homeSub">Bank Posting, Transfer Cross-Check &amp; Reconciliation Command Center</p></div>
+          <div class="row" style="gap:8px;flex-wrap:wrap">
+            <button id="openConcernPopup" type="button" class="btn">Select Concern ▾</button>
+            <button type="button" class="btn ghost" onclick="show('entry')">+ Data Entry</button>
+            <button type="button" class="btn ghost" onclick="show('recon')">Reconcile</button>
+            <button type="button" class="btn ghost" onclick="show('reports')">⬇ Reports</button>
+            <button id="homeSettingsBtn" type="button" class="btn ghost">⚙ Settings</button>
+            <button id="homeGuideBtn" type="button" class="btn ghost">📖 Guide</button>
+          </div>
+        </div>
+        <div class="exec-stats" id="homeStatGrid"></div>
+        <div class="exec-grid">
+          <div class="exec-col">
+            <div class="card" style="margin:0"><div class="toolbar" style="margin:0 0 12px"><div><h3 style="margin:0">Cash Flow &amp; Concern Overview</h3><div class="muted" style="font-size:12px">Debit (Outflow) vs Credit (Deposit)</div></div><span class="grow"></span><button type="button" class="btn ghost" onclick="show('posting')" style="padding:5px 11px;font-size:12px">Head Posting →</button></div><div id="homeFlowChart"></div></div>
+            <div class="card" style="margin:0"><div class="toolbar" style="margin:0 0 12px"><div><h3 style="margin:0">Posting Head Distribution</h3><div class="muted" style="font-size:12px">Operating, Loan, Interbank &amp; Sister Concern</div></div><span class="grow"></span><button type="button" class="btn ghost" onclick="show('summary')" style="padding:5px 11px;font-size:12px">Summary →</button></div><div id="homeDonutChart"></div></div>
+          </div>
+          <div class="exec-dark" id="homePulsePanel"></div>
+        </div>
+        <div class="exec-grid" style="margin-top:14px">
+          <div class="card" style="margin:0"><h3 style="margin:0 0 10px">Bank-wise Total</h3><div id="dashBank"></div></div>
+          <div class="card" style="margin:0"><h3 style="margin:0 0 10px">Concern-wise Total</h3><div id="dashConc"></div></div>
+        </div>
+        <div class="card" style="margin-top:14px"><h3 style="margin:0 0 10px">Monthly Trend (Debit vs Credit)</h3><div id="dashTrend"></div></div>
+      </section>
+
+      <section id="v-entry" class="view active">
+        <div class="seg input-tabs" style="margin-bottom:12px"><button type="button" data-input-tab="entry">Data Entry</button><button type="button" data-input-tab="banks">Bank Setup</button></div>
+        <div class="card">
+          <div class="toolbar" style="margin-bottom:14px"><h3 style="margin:0">Add Entry / Import Data</h3><span class="grow"></span>
+            <div class="seg" id="entryTabs"><button type="button" class="on" data-etab="manual">Manual Entry</button><button type="button" data-etab="paste">Excel Paste / CSV</button><button type="button" data-etab="file">File Import (.xlsx / .pdf)</button><button type="button" data-etab="att">Attachments (Offline DB)</button><button type="button" data-etab="hist">Upload History</button></div>
+          </div>
+          <div id="ep-manual">
+            <div class="grid">
+              <label>Ledger Name (Bank) *<input id="f_ledger" placeholder="PUBALI-CD-1043913"></label>
+              <label>Voucher Date<input id="f_date" type="date"></label>
+              <label>Ref No<input id="f_ref" placeholder="CHQ-44102"></label>
+              <label>Particulars (E)<input id="f_part" list="partList" placeholder="SALARY AND ALLOWANCE-A"></label>
+              <label>Debit Amount (J)<input id="f_amt" inputmode="decimal" placeholder="0.00"></label>
+              <label>Credit / Deposit Amount<input id="f_crAmt" inputmode="decimal" placeholder="0.00"></label>
+              <label>Group Name (G)<input id="f_grp" list="grpList" placeholder="OFFICE &amp; ADMINISTRATIVE EXPENSES"></label>
+              <label>GrpType (F)<input id="f_grpType"></label>
+              <label>Sister Conc Bank (H)<input id="f_sis"></label>
+              <label>Party Name (I)<input id="f_party"></label>
+              <label>Narration / Remark (K)<input id="f_narr" placeholder="Monthly staff salary"></label>
+            </div>
+            <div class="row" style="justify-content:space-between;margin-bottom:6px">
+              <div class="row" style="gap:8px"><span class="muted">Posting preview:</span><button type="button" class="btn ghost" id="entryHeadsBtn" style="padding:4px 10px;font-size:11.5px">⚙ Edit / Add Heads &amp; Rules</button></div>
+              <button class="btn" id="addRow">+ Add Entry</button>
+            </div>
+            <div class="chips" id="preview"></div><datalist id="partList"></datalist><datalist id="grpList"></datalist>
+          </div>
+          <div id="ep-paste" hidden>
+            <p class="muted" style="margin-top:0">Excel column order: A Company, B Ledger, C Date, D Ref, E Particulars, F GrpType, G Group, H SisterBank, I Party, J Debit, K Narration (L Credit if present).</p>
+            <textarea id="paste" rows="4" placeholder="Paste rows copied from Excel here..."></textarea>
+            <div class="toolbar" style="margin:14px 0 0"><button class="btn" id="loadPaste">Import from Paste</button><label class="btn ghost filebtn">CSV Upload<input type="file" id="file" accept=".csv,.txt,.xlsx,.xls,.pdf,.docx" multiple></label></div>
+          </div>
+          <div id="ep-file" hidden><p class="muted" style="margin-top:0">Reads Excel (.xlsx/.xls), CSV, Word (.docx), and PDF offline once cached or in Desktop App.</p><label class="btn filebtn">📁 Choose File (.xlsx / .csv / .pdf / .docx)<input type="file" id="anyFile" accept="*/*" multiple></label></div>
+          <div id="ep-hist" hidden></div>
+          <div id="ep-att" hidden><p class="muted" style="margin-top:0">Saved permanently in Offline IndexedDB.</p><div class="toolbar" style="margin:0 0 12px"><label class="btn filebtn">📎 Add Attachment<input type="file" id="attPicker" accept="*/*"></label></div><div id="attList"></div></div>
+        </div>
+        <div class="card">
+          <div class="toolbar"><h3 style="margin:0">Entries <span class="muted" id="rowCount"></span></h3><span class="grow"></span><input id="entrySearch" placeholder="Search Ledger, Particulars, or Narration..." style="max-width:260px"><button class="btn" id="idOpen" type="button">🏦 Bank Identify</button><button class="btn ghost" id="exportRows" type="button">Data + Posting CSV</button><button class="btn danger" id="clearAll" type="button">Clear All</button></div>
+          <div id="entryTable"></div>
+        </div>
+      </section>
+
+      <section id="v-posting" class="view">
+        <div class="toolbar">
+          <h2 id="postingTitle">Head-wise Posting (Debit)</h2>
+          <select id="postingAnalysisType" style="width:auto;min-width:230px;padding:7px 12px;border-radius:999px;font-weight:600;font-size:13px"><option value="head_all">Bank Analysis (Head-wise All)</option><option value="sister_xfer">Sister Concern Transfer Analysis</option><option value="interbank_xfer">Interbank Transfer Analysis</option><option value="other_deposit">Other Concern Deposit Analysis</option></select>
+          <div class="seg" id="postingModeSeg"><button type="button" data-amode="debit" class="on">Debit Analysis</button><button type="button" data-amode="credit">Credit Analysis</button></div>
+          <span class="grow"></span>
+          <div class="multi-drop" id="postConcDrop"><button type="button" id="postConcDropBtn" class="btn ghost">Concern: All ▾</button><div id="postConcMenu" class="multi-menu" hidden><div class="row" style="gap:6px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--line)"><button type="button" id="postConcAll" class="btn ghost" style="padding:4px 10px;font-size:11.5px;flex:1">All</button><button type="button" id="postConcNone" class="btn ghost" style="padding:4px 10px;font-size:11.5px;flex:1">None</button></div><div id="postingConcBar"></div></div></div>
+          <label class="checkpill"><input id="hideZeroHeads" type="checkbox" checked> Active Heads Only</label>
+          <button type="button" class="btn" id="manageHeadsBtn">⚙ Edit / Add Heads &amp; Rules</button>
+          <button class="btn ghost" id="exportPosting">Export CSV</button>
+          <button class="btn" id="exportPostingAllSheet" type="button">⬇ All-in-1 Sheet</button>
+        </div>
+        <div class="card"><div id="postingTable"></div></div>
+        <div class="card" id="xferCrossCard">
+          <div class="toolbar" style="margin:0 0 12px"><div><h3 style="margin:0">Interbank &amp; Sister Concern Transfer — Auto Cross-Check</h3><div class="muted" style="font-size:12px">Matches Debit (Out) with Credit (In) across banks</div></div><span class="grow"></span><div class="seg" id="xferFilterSeg"><button type="button" data-xf="all" class="on">All</button><button type="button" data-xf="interbank">Interbank</button><button type="button" data-xf="sister">Sister Concern</button><button type="button" data-xf="unmatched">Unmatched Only</button></div><button type="button" class="btn ghost" id="exportXferCross">Cross-Check CSV</button></div>
+          <div class="kpis" id="xferCrossKpis" style="margin-bottom:12px"></div><div id="xferCrossTable"></div>
+        </div>
+      </section>
+
+      <section id="v-bank" class="view">
+        <div class="card">
+          <div class="grid"><label>Concern Filter<select id="cSel"></select></label><label>Bank (Ledger Name)<select id="bSel"></select></label><label>Group Name<select id="gSel"></select></label><label>Narration keyword<input id="nSel" placeholder="Empty = All"></label></div>
+          <div id="bankProfileBanner" class="banner"></div>
+          <div class="toolbar" style="margin:0"><span class="muted" id="bankNote"></span><span class="grow"></span><label class="checkpill"><input id="hideZeroBankHeads" type="checkbox" checked> Active Heads Only</label><button class="btn ghost" id="exportBank">Export Bank CSV</button></div>
+        </div>
+        <div class="kpis" id="bankKpis"></div>
+        <div class="card"><h3>Head-wise Posting</h3><div id="bankTable"></div></div>
+        <div class="card"><div class="toolbar" style="margin:0 0 12px"><h3 style="margin:0">Transactions &amp; Narration</h3><span class="grow"></span><span class="muted" id="bankTxCount"></span></div><div id="bankTxTable"></div></div>
+      </section>
+
+      <section id="v-banks" class="view">
+        <div class="seg input-tabs" style="margin-bottom:12px"><button type="button" data-input-tab="entry">Data Entry</button><button type="button" data-input-tab="banks">Bank Setup</button></div>
+        <div class="toolbar"><div><h2 id="bmHeading">Bank &amp; Concern Manager</h2><div class="muted" id="bmSub">Configure Bank Name, Branch, A/C Number, Holder &amp; Target Concern</div></div><span class="grow"></span><div class="seg" id="bankMgrSeg" style="padding:3px;gap:2px"><button type="button" data-bm="concern" class="on" style="padding:6px 12px;font-size:12px">Concern + Unassigned</button><button type="button" data-bm="all" id="bmAllTab" hidden style="padding:6px 12px;font-size:12px">All Bank List (Admin)</button></div><input id="bmSearch" placeholder="Search Bank or Account..." style="max-width:210px"><button class="btn ghost" id="addConcernBtn" type="button">+ New Concern</button><button class="btn" id="addBankProfileBtn" type="button">+ Add Bank Info</button></div>
+        <div class="card"><div id="bmScopeNote" class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap"></div><div id="concernChipsBar" class="chips" style="margin-bottom:14px"></div><div id="bankProfilesTable"></div></div>
+      </section>
+
+      <section id="v-recon" class="view">
+        <div class="seg" id="reconModeSeg" style="margin-bottom:12px"><button type="button" class="on" data-rmode="bank">Bank Statement vs Entry</button><button type="button" data-rmode="xfer">Concern-to-Concern Transfer</button><button type="button" data-rmode="manual">Manual Check</button><button type="button" data-rmode="rule">Special Rule Setup</button></div>
+        <div id="rcModeBank">
+        <div class="card"><h3>1. Which bank statement?</h3><div class="grid" style="grid-template-columns:minmax(220px,380px) 1fr;align-items:end"><label>Bank<select id="rcBank"></select></label><div class="muted" id="rcBankHint"></div></div></div>
+        <div class="card"><h3>2. Bank statement upload</h3><p class="muted" style="margin-top:-6px">PDF (text-based), Excel, or CSV.</p><div class="toolbar" style="margin:12px 0 0"><label class="btn filebtn" id="stLabel">📄 Choose Statement File<input type="file" id="stFile" accept=".pdf,.xlsx,.xls,.csv,.txt" disabled></label><span class="chip" id="stInfo"></span></div></div>
+        <div class="card" id="mapCard" hidden><h3>3. Column Mapping</h3><div class="grid"><label>Date (Left)<select id="mDate"></select></label><label>Description<select id="mDesc"></select></label><label>Debit / Withdrawal<select id="mAmt"></select></label><label>Credit / Deposit<select id="mCr"></select></label><label>Balance<select id="mBal"></select></label><label>Reconcile Mode<select id="mSide"><option value="debit">Debit Only</option><option value="credit">Credit Only</option><option value="both" selected>Both Debit &amp; Credit</option></select></label><label>Amount Type<select id="mMode"><option value="abs">All Positive</option><option value="signed">Signed (- = Debit)</option></select></label><label>Date Tolerance (± Days)<input id="rcDays" type="number" min="0" value="1"></label></div><div id="stPreview"></div><div class="toolbar" style="margin:14px 0 0"><button class="btn" id="rcRun">🔍 Reconcile</button></div></div>
+        <div id="reconOut" hidden><div class="kpis" id="rcKpis"></div><div class="card"><h3>Discrepancies &amp; Mismatches</h3><div id="rcGroups"></div></div><div class="card"><div class="toolbar" style="margin:0 0 12px"><div class="seg" id="rcTabs"></div><span class="grow"></span><button type="button" class="btn ghost" id="rcExport">Export List CSV</button></div><div id="rcTable"></div></div><div class="card"><div class="toolbar" style="margin:0 0 12px"><h3 style="margin:0">Correction Log</h3><span class="muted" id="corrCount"></span><span class="grow"></span><button type="button" class="btn ghost" id="corrExport">Log CSV</button></div><div id="corrTable"></div></div></div>
+        </div>
+        <div id="rcModeXfer" hidden></div>
+        <div id="rcModeManual" hidden></div>
+        <div id="rcModeRule" hidden></div>
+      </section>
+
+      <section id="v-reports" class="view">
+        <div class="card"><h3>1. Select Period &amp; Scope</h3><div class="toolbar" style="margin:0 0 12px;gap:10px;flex-wrap:wrap"><div class="seg" id="rpScopeSeg"><button type="button" data-rp-scope="all" class="on">1. Consolidated</button><button type="button" data-rp-scope="concern">2. Concern Wise</button><button type="button" data-rp-scope="bank">3. Bank Wise</button></div><button class="btn" type="button" onclick="openReportWizardModal()">🌐 Period Wizard</button><span class="muted" id="rpPeriodNote"></span></div><div class="grid" style="grid-template-columns:repeat(3,minmax(170px,260px))"><label>From<input type="date" id="rpFrom"></label><label>To<input type="date" id="rpTo"></label><label id="rpConcWrap">Concern Filter<select id="rpConc"></select></label></div><div class="toolbar" style="margin:8px 0 0"><button class="btn ghost" data-qp="all">All Time</button><button class="btn ghost" data-qp="this">This Month</button><button class="btn ghost" data-qp="last">Last Month</button></div></div>
+        <div class="card"><h3>2. Select Banks</h3><div class="toolbar" style="margin:0 0 12px;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="rpAll">All</button><button class="btn ghost" id="rpNone">None</button><input id="rpBankSearch" placeholder="Search bank ledger..." style="max-width:240px;padding:7px 11px"><span class="muted" id="rpBankScopeHint" style="font-size:12px"></span></div><div id="rpBanks" class="picks"></div></div>
+        <div class="card"><h3>3. Data Download (Excel / CSV)</h3><div class="kpis" id="rpKpis"></div><div class="row"><label style="min-width:300px">Format<select id="rpMode"><option value="combined">Single Excel — All Selected Banks + Summary</option><option value="xlsxSep">Separate Excel File per Bank</option><option value="csv">Separate CSV per Bank</option></select></label><button class="btn" id="rpGo">⬇ Download</button></div></div>
+      </section>
+
+      <section id="v-summary" class="view">
+        <div class="card" style="padding:14px 16px"><div class="toolbar" style="margin:0;gap:10px;flex-wrap:wrap"><div class="seg" id="sumViewSeg"><button type="button" data-sum-mode="concern" class="on">Concern-wise</button><button type="button" data-sum-mode="bank">Bank-wise</button></div><select id="sumConcSel" style="max-width:210px"></select><select id="sumBankSel" style="max-width:220px"></select><input type="date" id="sumFrom" style="width:142px;padding:7px 10px"><input type="date" id="sumTo" style="width:142px;padding:7px 10px"><button type="button" class="btn ghost" onclick="openReportWizardModal()">🌐 Period</button><label class="checkpill" style="padding:5px 11px;font-size:12.5px"><input type="checkbox" id="sumHideZero" checked> Hide 0 Heads</label><span class="grow"></span><button type="button" class="btn ghost" onclick="show('reports')">⬇ Data Download</button></div></div>
+        <div class="kpis" id="sumKpis"></div>
+        <div class="card" id="sumMatrixCard" style="padding:0;overflow:hidden"><div id="sumExecBanner" class="exec-rep-banner"></div><div id="sumMatrixWrap" class="exec-matrix-wrap"></div></div>
+        <div class="card"><h3>Interbank &amp; Sister Concern Transfer Cross-Check</h3><div class="kpis" id="sumXferKpis" style="margin-bottom:12px"></div><div id="sumXferTable"></div></div>
+        <div class="card" id="sumConcernsCard"><h3>Analysis by Concern</h3><div id="sumConcerns"></div></div>
+        <div class="card" id="sumBanksCard"><h3>Analysis by Bank</h3><div id="sumBanks"></div></div>
+      </section>
+
+      <section id="v-custom" class="view">
+        <div class="card">
+          <div class="toolbar" style="margin:0 0 12px"><div><h2 style="margin:0">Custom Analysis Report</h2><div class="muted" style="font-size:12px">Filter by bank, concern, head and date; view grouped totals</div></div><span class="grow"></span><button class="btn ghost" id="cuExport" type="button">⬇ Export CSV</button></div>
+          <div class="grid">
+            <label>Bank (hold Ctrl for multiple)<select id="cuBank" multiple size="4"></select></label>
+            <label>Concern<select id="cuConc"></select></label>
+            <label>Head<select id="cuHead"></select></label>
+            <label>Group By<select id="cuGroup"><option value="bank">Bank</option><option value="concern">Concern</option><option value="head">Head</option><option value="bank_head">Bank × Head</option></select></label>
+            <label>From<input id="cuFrom" type="date"></label>
+            <label>To<input id="cuTo" type="date"></label>
+          </div>
+        </div>
+        <div class="kpis" id="cuKpis"></div>
+        <div class="card"><div id="cuTable"></div></div>
+      </section>
+
+      <section id="v-settings" class="view">
+        <div style="display:grid;grid-template-columns:230px 1fr;gap:14px;align-items:start">
+          <div class="card" id="setMenu" style="margin:0"></div>
+          <div class="card" id="setBody" style="margin:0"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modal"></div>
+<div id="toasts"></div>
+
+<script id="bpaBootCfg">
+var DEFAULT_CLOUD_CFG = {"provider":"gdrive","url":"https://script.google.com/macros/s/AKfycbyBQD5mMgggcd98Gd4yuNuZcYFSKpxUhWC_TfUUCtvMJDR8pyQntk0bVIRT_OaFkXgA8A/exec","key":"","autoSync":true,"lastSync":""};
+var DEFAULT_ORGS = [{"id":"00-00-0001","name":"NABIL GROUP OF INDUSTRIES","active":true}];
+var DEFAULT_USERS = []; /* users now live on the central server (Apps Script), never in the app file */
+var DEFAULT_AUTH_CFG = {"enabled":true,"adminConfigured":true};
+</script>
+<script src="./app-sync.js"></script>
+<script src="./bank-rules.js"></script>
+<script src="./app-backup.js"></script>
+<script src="./app-report.js"></script>
+<script src="./app-engine.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body></html>
