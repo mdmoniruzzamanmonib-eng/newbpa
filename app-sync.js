@@ -200,7 +200,7 @@
     if (!navigator.onLine) throw new Error('Device is offline');
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     // Apps Script can run up to ~6 min; a big org (thousands of rows) needs more than 25 s
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), 240000) : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 120000) : null;
     try {
       const res = await fetch(cfg.url, {
         method: 'POST',
@@ -216,7 +216,7 @@
       }
     } catch (err) {
       if (err && err.name === 'AbortError') {
-        throw new Error('Server reply pawa jay ni (4 minute+). Net ba server dhimey cholche — abar Sync Now dien.');
+        throw new Error('Server reply pawa jay ni (2 minute+). Net ba server dhimey cholche "" abar Sync Now dien.');
       }
       throw err;
     } finally {
@@ -228,11 +228,11 @@
     if (isSyncing) return { ok: false, skipped: true };
     if (!cfg || !cfg.url) return { ok: false, error: 'No URL' };
     if (!navigator.onLine) {
-      updateBadge('📴 Offline Saved', 'warn');
+      updateBadge('Offline Saved', 'warn');
       return { ok: false, offline: true };
     }
     isSyncing = true;
-    updateBadge('☁ Syncing...', '');
+    updateBadge('Syncing...', '');
     try {
       const out = await callAppsScript(cfg, {
         action: 'push',
@@ -243,10 +243,10 @@
       });
       if (out && out.error) throw new Error(out.error);
       const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      updateBadge('☁ Synced ' + t, 'ok');
+      updateBadge('Synced ' + t, 'ok');
       return { ok: true, res: out };
     } catch (err) {
-      updateBadge(navigator.onLine ? '⚠ Sync Pending' : '📴 Offline Saved', 'err');
+      updateBadge(navigator.onLine ? 'Sync Pending' : 'Offline Saved', 'err');
       return { ok: false, error: err.message || String(err) };
     } finally {
       isSyncing = false;
@@ -256,7 +256,7 @@
   async function pullFromDrive(cfg, orgId) {
     if (!cfg || !cfg.url) throw new Error('Drive Script URL missing');
     if (!navigator.onLine) throw new Error('Device is offline');
-    updateBadge('☁ Pulling...', '');
+    updateBadge('Pulling...', '');
     try {
       const out = await callAppsScript(cfg, {
         action: 'pull',
@@ -264,10 +264,10 @@
         orgId: orgId || '00-00-0001'
       });
       if (out && out.error) throw new Error(out.error);
-      updateBadge('☁ Drive Ready', 'ok');
+      updateBadge('Drive Ready', 'ok');
       return out && out.payload ? out.payload : out;
     } catch (err) {
-      updateBadge('⚠ Pull Failed', 'err');
+      updateBadge('Pull Failed', 'err');
       throw err;
     }
   }
@@ -278,7 +278,7 @@
       const cfg = cfgGetter();
       if (!cfg || !cfg.autoSync || !cfg.url) return;
       await pushToDrive(cfg, snapshotGetter());
-    }, delayMs || 1800);
+    }, delayMs || 200);
   }
 
   /* ---------- Central server (Apps Script): remote call + change diff ---------- */
@@ -295,17 +295,18 @@
   /* Turn "what changed since the last sync" into server operations.
      base = snapshot at last pull/push, cur = current local state.
      Non-admin users never send admin-only changes (server would reject them anyway). */
-  /* month file key — must match pkOf() in server/Code.gs */
-  function pkOf(date) {
-    const m = /^(\d{4})-(\d{2})/.exec(String(date || ''));
-    return m ? m[1] + '-' + m[2] : 'NODATE';
-  }
-
   function diffToOps(base, cur, isAdmin) {
     const b = base || {};
     const c = cur || {};
     const ops = [];
-    const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+    // Fast shallow compare - only checks primitives and 1-level objects (no deep recursion)
+    const same = (x, y) => {
+      if (x === y) return true;
+      if (!x || !y || typeof x !== "object" || typeof y !== "object") return false;
+      const kx = Object.keys(x), ky = Object.keys(y);
+      if (kx.length !== ky.length) return false;
+      return kx.every(k => x[k] === y[k] || (typeof x[k] === "object" && typeof y[k] === "object" && JSON.stringify(x[k]) === JSON.stringify(y[k])));
+    };
 
     const bMap = new Map((b.entries || []).map((r) => [r.id, r]));
     const cMap = new Map((c.entries || []).map((r) => [r.id, r]));
@@ -316,15 +317,11 @@
       const patch = {};
       const keys = new Set(Object.keys(old).concat(Object.keys(r)));
       keys.forEach((k) => { if (k !== 'id' && !same(old[k], r[k])) patch[k] = r[k] === undefined ? null : r[k]; });
-      if (Object.keys(patch).length) ops.push({ type: 'entry.update', id, pk: pkOf(old.date), patch });
+      if (Object.keys(patch).length) ops.push({ type: 'entry.update', id, patch });
     }
     if (isAdmin) {
       const gone = [...bMap.keys()].filter((id) => !cMap.has(id));
-      if (gone.length) {
-        const pks = {};
-        gone.forEach((id) => { pks[id] = pkOf(bMap.get(id).date); });
-        ops.push({ type: 'entry.delete', ids: gone, pks: pks });
-      }
+      if (gone.length) ops.push({ type: 'entry.delete', ids: gone });
     }
 
     const bankKey = (x) => String(x.ledger || '').trim().toUpperCase();

@@ -1,5 +1,5 @@
 /*
- * app-report.js — Bank Report (Data Download > Single Excel) builder
+ * app-report.js - Bank Report (Data Download > Single Excel) builder
  * ----------------------------------------------------------------------------
  * Purono app-er "bank_report" format ei module-e ache. Layout:
  *   Sheet "Summary"
@@ -68,9 +68,9 @@
     const amtTitle = isCredit ? 'Credit / Deposit (Total)' : 'Debit (Total)';
     const cols = ['Date', 'Ledger', 'Ref', 'Particulars', 'Group', 'Sister Conc Bank Name', 'Party Name', 'Narration / Remark', amtTitle, ...heads];
 
-    ws.getCell('A1').value = `Bank: ${b.fullName ? `${b.fullName} (${bank})` : bank}${b.acNo ? ` · A/C: ${b.acNo}` : ''}`;
+    ws.getCell('A1').value = `Bank: ${b.fullName ? `${b.fullName} (${bank})` : bank}${b.acNo ? ` | A/C: ${b.acNo}` : ''}`;
     ws.getCell('A1').font = { bold: true, size: 14, color: { argb: 'FF00355F' } };
-    ws.getCell('A2').value = `Concern: ${b.concerns || '—'} · Period: ${model.periodText} · Mode: ${isCredit ? 'Credit Analysis' : 'Debit Analysis'}`;
+    ws.getCell('A2').value = `Concern: ${b.concerns || '-'} | Period: ${model.periodText} | Mode: ${isCredit ? 'Credit Analysis' : 'Debit Analysis'}`;
     ws.getCell('A2').font = { italic: true, color: { argb: 'FF42474F' } };
 
     const hr = 4, head = ws.getRow(hr);
@@ -147,7 +147,7 @@
     ws.getRow(1).height = 26;
 
     ws.mergeCells(2, 1, 2, s1Cols);
-    ws.getCell(2, 1).value = `PERIOD: ${String(model.periodText).toUpperCase()} · MODE: ${isCredit ? 'CREDIT ANALYSIS' : 'DEBIT ANALYSIS'}`;
+    ws.getCell(2, 1).value = `PERIOD: ${String(model.periodText).toUpperCase()} | MODE: ${isCredit ? 'CREDIT ANALYSIS' : 'DEBIT ANALYSIS'}`;
     ws.getCell(2, 1).font = { italic: true, bold: true, size: 10, color: { argb: 'FF1E293B' } };
     ws.getCell(2, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
     ws.getCell(2, 1).alignment = { vertical: 'middle', horizontal: 'center' };
@@ -207,14 +207,17 @@
     }
     r += 2;
 
-    // Generic matrix section (bank rows x colNames) — Sister + Interbank
-    // opt.leadTotal: bank name-er pashe "Total Transfer" column (bank-wise total) — sister section-e lage
+    // Generic matrix section (bank rows x colNames) - Sister + Interbank
+    // opt.leadTotal: bank name-er pashe "Total Transfer" column (bank-wise total) - sister section-e lage
     const writeMatrix = (bannerTitle, hdrColor, colNames, valuesFn, opt = {}) => {
       const lead = !!opt.leadTotal;
       const off = lead ? 1 : 0;
       const first = 4 + off;                 // first concern column
       const n = colNames.length;
       const nCols = first + n;               // last column = row Total
+      // Widen columns so big amounts do not show as ##### (incl. Total column past the summary width)
+      for (let c = 4; c <= nCols; c++) ws.getColumn(c).width = Math.max(ws.getColumn(c).width || 0, 20);
+      ws.getColumn(2).width = Math.max(ws.getColumn(2).width || 0, 42);
       const lastConc = xlCol(first + n - 1);
       ws.mergeCells(r, 1, r, nCols);
       const bCell = ws.getCell(r, 1);
@@ -287,20 +290,28 @@
       r += 2;
     };
 
-    // Section 2: Sister concern transfer — rows = target concern (total-desc), cols = source bank
-    const sisTotals = new Map();
-    const sisCell = new Map(); // target -> Map(source -> amt)
+    // Section 2: Sister concern transfer
+    // Raw data: group = "SISTER CONCERN BALANCE", Particulars = sister concern name (target)
+    // sisPairs: { target: concern, source: bank, amt }
+    const sisTotals = new Map();      // target concern -> total amt
     (model.sisPairs || []).forEach((p) => {
       sisTotals.set(p.target, (sisTotals.get(p.target) || 0) + p.amt);
-      if (!sisCell.has(p.target)) sisCell.set(p.target, new Map());
-      const m = sisCell.get(p.target);
-      m.set(p.source, (m.get(p.source) || 0) + p.amt);
     });
-    const sisCols = [...sisTotals.keys()].sort((a, b) => sisTotals.get(b) - sisTotals.get(a));
-    writeMatrix('SISTER CONCERN TRANSFER ANALYSIS', 'FFC6EFCE', sisCols,
-      (x) => sisCols.map((c) => (sisCell.get(c) && sisCell.get(c).get(x.bank)) || 0), { leadTotal: true });
+    // Columns = sister concerns (sorted by total descending)
+    const sisRows = [...sisTotals.keys()].sort((a, b) => sisTotals.get(b) - sisTotals.get(a));
+    // Layout matches the sample workbook: rows = source banks, cols = sister concerns,
+    // "Total Transfer" right after the bank name (bank-wise total), "Total" at the end.
+    const bankSisCell = new Map();    // source bank -> Map(target concern -> amt)
+    (model.sisPairs || []).forEach((p) => {
+      if (!bankSisCell.has(p.source)) bankSisCell.set(p.source, new Map());
+      const m = bankSisCell.get(p.source);
+      m.set(p.target, (m.get(p.target) || 0) + p.amt);
+    });
+    writeMatrix("SISTER CONCERN TRANSFER ANALYSIS", "FFC6EFCE", sisRows,
+      (x) => sisRows.map((c) => (bankSisCell.get(x.bank) && bankSisCell.get(x.bank).get(c)) || 0),
+      { leadTotal: true });
 
-    // Section 3: Interbank — rows = source bank, cols = counterparty bank (name asc)
+    // Section 3: Interbank - rows = source bank, cols = counterparty bank (name asc)
     const ibCellMap = new Map();
     const ibColSet = new Set();
     (model.ibPairs || []).forEach((p) => {
@@ -316,6 +327,7 @@
     ws.views = [{ state: 'frozen', xSplit: 3, ySplit: hr1 }];
   }
 
+
   /* ---------- workbook ---------- */
   async function buildWorkbook(ExcelJS, model) {
     const wb = new ExcelJS.Workbook();
@@ -329,36 +341,7 @@
       return addBankSheet(wb, name, b.ledger, b, heads, model);
     });
     fillSummary(sum, infos, heads, model);
-    sanitizeWorkbook(wb);
     return wb;
-  }
-
-  /* ---------- plain English text only ----------
-     Every text cell is cleaned: non-breaking / special spaces -> normal space,
-     dashes and curly quotes -> plain ASCII, the "·" separator -> "|",
-     line breaks and tabs -> space, any remaining non-ASCII (e.g. Bangla) removed.
-     Numbers, dates and formulas are not touched. */
-  function cleanText(s) {
-    return String(s)
-      .replace(/[–—−]/g, '-')
-      .replace(/[‘’′]/g, "'")
-      .replace(/[“”]/g, '"')
-      .replace(/·/g, '|')
-      .replace(/[\r\n\t\v\f]+/g, ' ')
-      .replace(/[^\x20-\x7E]/g, ' ')
-      .replace(/ {2,}/g, ' ')
-      .trim();
-  }
-  function sanitizeWorkbook(wb) {
-    wb.eachSheet((ws) => {
-      ws.eachRow({ includeEmpty: false }, (row) => {
-        row.eachCell({ includeEmpty: false }, (cell) => {
-          const v = cell.value;
-          if (typeof v === 'string') cell.value = cleanText(v);
-          else if (v && typeof v === 'object' && typeof v.text === 'string' && !v.formula) cell.value = { ...v, text: cleanText(v.text) };
-        });
-      });
-    });
   }
 
   global.BPAReport = { buildWorkbook, NUMFMT };

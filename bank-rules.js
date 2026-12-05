@@ -1,9 +1,9 @@
 /*
- * bank-rules.js — Bank Posting Analyzer: auto-posting rules (single source of truth)
+ * bank-rules.js - Bank Posting Analyzer: auto-posting rules (single source of truth)
  * ----------------------------------------------------------------------------
  * Ei file-e thakche:
- *   1. DEBIT heads  (Bank Payment / Outflow)  — auto rule (fn)
- *   2. CREDIT heads (Bank Deposit / Inflow)   — auto rule (fn), jegulo rule nei
+ *   1. DEBIT heads  (Bank Payment / Outflow)  - auto rule (fn)
+ *   2. CREDIT heads (Bank Deposit / Inflow)   - auto rule (fn), jegulo rule nei
  *      segulo keyword diye Edit / Add Heads modal theke set kora jay
  *   3. Transfer classifier (interbank / sister_prop / sister_company)
  *
@@ -119,7 +119,7 @@
       fn: (r) => N(r.grp) === "FINANCIAL EXPENSES" && N(r.part) === "INTEREST EXPENSES" },
     { c: "AA", n: "Wrongly Posted",
       fn: (r) => !!r.wronglyPosted || N(r.part).includes("WRONGLY POSTED") || N(r.grp).includes("WRONGLY POSTED") },
-    { c: "AB", n: "Total Party Payment",   // source-e "Toal Party Patyment" chhilo (typo) — thik kora holo
+    { c: "AB", n: "Total Party Payment",   // source-e "Toal Party Patyment" chhilo (typo) - thik kora holo
       fn: (r) =>
         IN(r.grp, [
           "ACCRUED EXPENSES", "ACCOUNTS PAYABLE", "SELLING & DISTRIBUTION EXPENSES",
@@ -277,7 +277,7 @@
     return d ? { group: d.g, name: d.n } : null;
   }
 
-  /* ---------- 4. Report rules (reference — engine ei onujayi report banay) ---------- */
+  /* ---------- 4. Report rules (reference - engine ei onujayi report banay) ---------- */
   const REPORT_RULES = {
     summary: {
       scopes: ["ALL", "CONCERN", "BANK"],

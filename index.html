@@ -277,21 +277,21 @@ th.col-debited,td.col-debited{background:rgba(16,185,129,.15)!important;color:#0
 
   <div class="main">
     <header>
-      <button class="iconbtn" id="pin" title="Sidebar pin / unpin">☰</button>
+      <button class="iconbtn" id="pin" title="Sidebar pin / unpin">Menu</button>
       <strong id="ttl">Data Entry</strong>
       <div class="seg" id="analysisModeSeg" style="margin-left:6px;padding:3px;gap:2px">
         <button type="button" data-amode="debit" class="on" style="padding:5px 11px;font-size:12px">Debit Analysis</button>
         <button type="button" data-amode="credit" style="padding:5px 11px;font-size:12px">Credit Analysis</button>
       </div>
       <span class="grow"></span>
-      <button type="button" class="chip" id="activeUserBadge" style="border:0;cursor:pointer">👤 MONIB</button>
-      <button type="button" class="chip" id="notifBtn" style="border:0;cursor:pointer;background:color-mix(in srgb,var(--danger) 14%,transparent);color:#9f1239">🔔 0</button>
+      <button type="button" class="chip" id="activeUserBadge" style="border:0;cursor:pointer">MONIB</button>
+      <button type="button" class="chip" id="notifBtn" style="border:0;cursor:pointer;background:color-mix(in srgb,var(--danger) 14%,transparent);color:#9f1239">Alerts 0</button>
       <button type="button" class="chip" id="activeConcBadge" style="border:0;cursor:pointer">Concern: All</button>
-      <button type="button" class="chip" id="periodWizardBtn" style="border:0;cursor:pointer">📅 All Dates</button>
+      <button type="button" class="chip" id="periodWizardBtn" style="border:0;cursor:pointer">All Dates</button>
       <span id="status" class="muted"></span>
       <span class="chip" id="idSummary"></span>
-      <button type="button" class="chip" id="backupBadge" style="border:0;cursor:pointer" title="Offline Storage & Drive Auto-Sync">☁ Drive Ready</button>
-      <button class="iconbtn" id="hdrSettingsBtn" title="Settings & Customization">⚙</button>
+      <button type="button" class="chip" id="backupBadge" style="border:0;cursor:pointer" title="Offline Storage & Drive Auto-Sync">Drive Ready</button>
+      <button class="iconbtn" id="hdrSettingsBtn" title="Settings & Customization">Settings</button>
     </header>
 
     <div class="content">
@@ -299,19 +299,19 @@ th.col-debited,td.col-debited{background:rgba(16,185,129,.15)!important;color:#0
         <div class="exec-head">
           <div><h1 class="exec-greet" id="homeGreet">Welcome Back</h1><p class="exec-sub" id="homeSub">Bank Posting, Transfer Cross-Check &amp; Reconciliation Command Center</p></div>
           <div class="row" style="gap:8px;flex-wrap:wrap">
-            <button id="openConcernPopup" type="button" class="btn">Select Concern ▾</button>
+            <button id="openConcernPopup" type="button" class="btn">Select Concern </button>
             <button type="button" class="btn ghost" onclick="show('entry')">+ Data Entry</button>
             <button type="button" class="btn ghost" onclick="show('recon')">Reconcile</button>
-            <button type="button" class="btn ghost" onclick="show('reports')">⬇ Reports</button>
-            <button id="homeSettingsBtn" type="button" class="btn ghost">⚙ Settings</button>
-            <button id="homeGuideBtn" type="button" class="btn ghost">📖 Guide</button>
+            <button type="button" class="btn ghost" onclick="show('reports')">Reports</button>
+            <button id="homeSettingsBtn" type="button" class="btn ghost">Settings</button>
+            <button id="homeGuideBtn" type="button" class="btn ghost">Guide</button>
           </div>
         </div>
         <div class="exec-stats" id="homeStatGrid"></div>
         <div class="exec-grid">
           <div class="exec-col">
-            <div class="card" style="margin:0"><div class="toolbar" style="margin:0 0 12px"><div><h3 style="margin:0">Cash Flow &amp; Concern Overview</h3><div class="muted" style="font-size:12px">Debit (Outflow) vs Credit (Deposit)</div></div><span class="grow"></span><button type="button" class="btn ghost" onclick="show('posting')" style="padding:5px 11px;font-size:12px">Head Posting →</button></div><div id="homeFlowChart"></div></div>
-            <div class="card" style="margin:0"><div class="toolbar" style="margin:0 0 12px"><div><h3 style="margin:0">Posting Head Distribution</h3><div class="muted" style="font-size:12px">Operating, Loan, Interbank &amp; Sister Concern</div></div><span class="grow"></span><button type="button" class="btn ghost" onclick="show('summary')" style="padding:5px 11px;font-size:12px">Summary →</button></div><div id="homeDonutChart"></div></div>
+            <div class="card" style="margin:0"><div class="toolbar" style="margin:0 0 12px"><div><h3 style="margin:0">Cash Flow &amp; Concern Overview</h3><div class="muted" style="font-size:12px">Debit (Outflow) vs Credit (Deposit)</div></div><span class="grow"></span><button type="button" class="btn ghost" onclick="show('posting')" style="padding:5px 11px;font-size:12px">Head Posting -></button></div><div id="homeFlowChart"></div></div>
+            <div class="card" style="margin:0"><div class="toolbar" style="margin:0 0 12px"><div><h3 style="margin:0">Posting Head Distribution</h3><div class="muted" style="font-size:12px">Operating, Loan, Interbank &amp; Sister Concern</div></div><span class="grow"></span><button type="button" class="btn ghost" onclick="show('summary')" style="padding:5px 11px;font-size:12px">Summary -></button></div><div id="homeDonutChart"></div></div>
           </div>
           <div class="exec-dark" id="homePulsePanel"></div>
         </div>
@@ -343,7 +343,7 @@ th.col-debited,td.col-debited{background:rgba(16,185,129,.15)!important;color:#0
               <label>Narration / Remark (K)<input id="f_narr" placeholder="Monthly staff salary"></label>
             </div>
             <div class="row" style="justify-content:space-between;margin-bottom:6px">
-              <div class="row" style="gap:8px"><span class="muted">Posting preview:</span><button type="button" class="btn ghost" id="entryHeadsBtn" style="padding:4px 10px;font-size:11.5px">⚙ Edit / Add Heads &amp; Rules</button></div>
+              <div class="row" style="gap:8px"><span class="muted">Posting preview:</span><button type="button" class="btn ghost" id="entryHeadsBtn" style="padding:4px 10px;font-size:11.5px">Edit / Add Heads &amp; Rules</button></div>
               <button class="btn" id="addRow">+ Add Entry</button>
             </div>
             <div class="chips" id="preview"></div><datalist id="partList"></datalist><datalist id="grpList"></datalist>
@@ -353,12 +353,12 @@ th.col-debited,td.col-debited{background:rgba(16,185,129,.15)!important;color:#0
             <textarea id="paste" rows="4" placeholder="Paste rows copied from Excel here..."></textarea>
             <div class="toolbar" style="margin:14px 0 0"><button class="btn" id="loadPaste">Import from Paste</button><label class="btn ghost filebtn">CSV Upload<input type="file" id="file" accept=".csv,.txt,.xlsx,.xls,.pdf,.docx" multiple></label></div>
           </div>
-          <div id="ep-file" hidden><p class="muted" style="margin-top:0">Reads Excel (.xlsx/.xls), CSV, Word (.docx), and PDF offline once cached or in Desktop App.</p><label class="btn filebtn">📁 Choose File (.xlsx / .csv / .pdf / .docx)<input type="file" id="anyFile" accept="*/*" multiple></label></div>
+          <div id="ep-file" hidden><p class="muted" style="margin-top:0">Reads Excel (.xlsx/.xls), CSV, Word (.docx), and PDF offline once cached or in Desktop App.</p><label class="btn filebtn">Choose File (.xlsx / .csv / .pdf / .docx)<input type="file" id="anyFile" accept="*/*" multiple></label></div>
           <div id="ep-hist" hidden></div>
-          <div id="ep-att" hidden><p class="muted" style="margin-top:0">Saved permanently in Offline IndexedDB.</p><div class="toolbar" style="margin:0 0 12px"><label class="btn filebtn">📎 Add Attachment<input type="file" id="attPicker" accept="*/*"></label></div><div id="attList"></div></div>
+          <div id="ep-att" hidden><p class="muted" style="margin-top:0">Saved permanently in Offline IndexedDB.</p><div class="toolbar" style="margin:0 0 12px"><label class="btn filebtn">Add Attachment<input type="file" id="attPicker" accept="*/*"></label></div><div id="attList"></div></div>
         </div>
         <div class="card">
-          <div class="toolbar"><h3 style="margin:0">Entries <span class="muted" id="rowCount"></span></h3><span class="grow"></span><input id="entrySearch" placeholder="Search Ledger, Particulars, or Narration..." style="max-width:260px"><button class="btn" id="idOpen" type="button">🏦 Bank Identify</button><button class="btn ghost" id="exportRows" type="button">Data + Posting CSV</button><button class="btn danger" id="clearAll" type="button">Clear All</button></div>
+          <div class="toolbar"><h3 style="margin:0">Entries <span class="muted" id="rowCount"></span></h3><span class="grow"></span><input id="entrySearch" placeholder="Search Ledger, Particulars, or Narration..." style="max-width:260px"><button class="btn" id="idOpen" type="button">Bank Identify</button><button class="btn ghost" id="exportRows" type="button">Data + Posting CSV</button><button class="btn danger" id="clearAll" type="button">Clear All</button></div>
           <div id="entryTable"></div>
         </div>
       </section>
@@ -369,15 +369,15 @@ th.col-debited,td.col-debited{background:rgba(16,185,129,.15)!important;color:#0
           <select id="postingAnalysisType" style="width:auto;min-width:230px;padding:7px 12px;border-radius:999px;font-weight:600;font-size:13px"><option value="head_all">Bank Analysis (Head-wise All)</option><option value="sister_xfer">Sister Concern Transfer Analysis</option><option value="interbank_xfer">Interbank Transfer Analysis</option><option value="other_deposit">Other Concern Deposit Analysis</option></select>
           <div class="seg" id="postingModeSeg"><button type="button" data-amode="debit" class="on">Debit Analysis</button><button type="button" data-amode="credit">Credit Analysis</button></div>
           <span class="grow"></span>
-          <div class="multi-drop" id="postConcDrop"><button type="button" id="postConcDropBtn" class="btn ghost">Concern: All ▾</button><div id="postConcMenu" class="multi-menu" hidden><div class="row" style="gap:6px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--line)"><button type="button" id="postConcAll" class="btn ghost" style="padding:4px 10px;font-size:11.5px;flex:1">All</button><button type="button" id="postConcNone" class="btn ghost" style="padding:4px 10px;font-size:11.5px;flex:1">None</button></div><div id="postingConcBar"></div></div></div>
+          <div class="multi-drop" id="postConcDrop"><button type="button" id="postConcDropBtn" class="btn ghost">Concern: All </button><div id="postConcMenu" class="multi-menu" hidden><div class="row" style="gap:6px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--line)"><button type="button" id="postConcAll" class="btn ghost" style="padding:4px 10px;font-size:11.5px;flex:1">All</button><button type="button" id="postConcNone" class="btn ghost" style="padding:4px 10px;font-size:11.5px;flex:1">None</button></div><div id="postingConcBar"></div></div></div>
           <label class="checkpill"><input id="hideZeroHeads" type="checkbox" checked> Active Heads Only</label>
-          <button type="button" class="btn" id="manageHeadsBtn">⚙ Edit / Add Heads &amp; Rules</button>
+          <button type="button" class="btn" id="manageHeadsBtn">Edit / Add Heads &amp; Rules</button>
           <button class="btn ghost" id="exportPosting">Export CSV</button>
-          <button class="btn" id="exportPostingAllSheet" type="button">⬇ All-in-1 Sheet</button>
+          <button class="btn" id="exportPostingAllSheet" type="button">All-in-1 Sheet</button>
         </div>
         <div class="card"><div id="postingTable"></div></div>
         <div class="card" id="xferCrossCard">
-          <div class="toolbar" style="margin:0 0 12px"><div><h3 style="margin:0">Interbank &amp; Sister Concern Transfer — Auto Cross-Check</h3><div class="muted" style="font-size:12px">Matches Debit (Out) with Credit (In) across banks</div></div><span class="grow"></span><div class="seg" id="xferFilterSeg"><button type="button" data-xf="all" class="on">All</button><button type="button" data-xf="interbank">Interbank</button><button type="button" data-xf="sister">Sister Concern</button><button type="button" data-xf="unmatched">Unmatched Only</button></div><button type="button" class="btn ghost" id="exportXferCross">Cross-Check CSV</button></div>
+          <div class="toolbar" style="margin:0 0 12px"><div><h3 style="margin:0">Interbank &amp; Sister Concern Transfer - Auto Cross-Check</h3><div class="muted" style="font-size:12px">Matches Debit (Out) with Credit (In) across banks</div></div><span class="grow"></span><div class="seg" id="xferFilterSeg"><button type="button" data-xf="all" class="on">All</button><button type="button" data-xf="interbank">Interbank</button><button type="button" data-xf="sister">Sister Concern</button><button type="button" data-xf="unmatched">Unmatched Only</button></div><button type="button" class="btn ghost" id="exportXferCross">Cross-Check CSV</button></div>
           <div class="kpis" id="xferCrossKpis" style="margin-bottom:12px"></div><div id="xferCrossTable"></div>
         </div>
       </section>
@@ -403,8 +403,8 @@ th.col-debited,td.col-debited{background:rgba(16,185,129,.15)!important;color:#0
         <div class="seg" id="reconModeSeg" style="margin-bottom:12px"><button type="button" class="on" data-rmode="bank">Bank Statement vs Entry</button><button type="button" data-rmode="xfer">Concern-to-Concern Transfer</button><button type="button" data-rmode="manual">Manual Check</button><button type="button" data-rmode="rule">Special Rule Setup</button></div>
         <div id="rcModeBank">
         <div class="card"><h3>1. Which bank statement?</h3><div class="grid" style="grid-template-columns:minmax(220px,380px) 1fr;align-items:end"><label>Bank<select id="rcBank"></select></label><div class="muted" id="rcBankHint"></div></div></div>
-        <div class="card"><h3>2. Bank statement upload</h3><p class="muted" style="margin-top:-6px">PDF (text-based), Excel, or CSV.</p><div class="toolbar" style="margin:12px 0 0"><label class="btn filebtn" id="stLabel">📄 Choose Statement File<input type="file" id="stFile" accept=".pdf,.xlsx,.xls,.csv,.txt" disabled></label><span class="chip" id="stInfo"></span></div></div>
-        <div class="card" id="mapCard" hidden><h3>3. Column Mapping</h3><div class="grid"><label>Date (Left)<select id="mDate"></select></label><label>Description<select id="mDesc"></select></label><label>Debit / Withdrawal<select id="mAmt"></select></label><label>Credit / Deposit<select id="mCr"></select></label><label>Balance<select id="mBal"></select></label><label>Reconcile Mode<select id="mSide"><option value="debit">Debit Only</option><option value="credit">Credit Only</option><option value="both" selected>Both Debit &amp; Credit</option></select></label><label>Amount Type<select id="mMode"><option value="abs">All Positive</option><option value="signed">Signed (- = Debit)</option></select></label><label>Date Tolerance (± Days)<input id="rcDays" type="number" min="0" value="1"></label></div><div id="stPreview"></div><div class="toolbar" style="margin:14px 0 0"><button class="btn" id="rcRun">🔍 Reconcile</button></div></div>
+        <div class="card"><h3>2. Bank statement upload</h3><p class="muted" style="margin-top:-6px">PDF (text-based), Excel, or CSV.</p><div class="toolbar" style="margin:12px 0 0"><label class="btn filebtn" id="stLabel">Choose Statement File<input type="file" id="stFile" accept=".pdf,.xlsx,.xls,.csv,.txt" disabled></label><span class="chip" id="stInfo"></span></div></div>
+        <div class="card" id="mapCard" hidden><h3>3. Column Mapping</h3><div class="grid"><label>Date (Left)<select id="mDate"></select></label><label>Description<select id="mDesc"></select></label><label>Debit / Withdrawal<select id="mAmt"></select></label><label>Credit / Deposit<select id="mCr"></select></label><label>Balance<select id="mBal"></select></label><label>Reconcile Mode<select id="mSide"><option value="debit">Debit Only</option><option value="credit">Credit Only</option><option value="both" selected>Both Debit &amp; Credit</option></select></label><label>Amount Type<select id="mMode"><option value="abs">All Positive</option><option value="signed">Signed (- = Debit)</option></select></label><label>Date Tolerance (+/- Days)<input id="rcDays" type="number" min="0" value="1"></label></div><div id="stPreview"></div><div class="toolbar" style="margin:14px 0 0"><button class="btn" id="rcRun">Reconcile</button></div></div>
         <div id="reconOut" hidden><div class="kpis" id="rcKpis"></div><div class="card"><h3>Discrepancies &amp; Mismatches</h3><div id="rcGroups"></div></div><div class="card"><div class="toolbar" style="margin:0 0 12px"><div class="seg" id="rcTabs"></div><span class="grow"></span><button type="button" class="btn ghost" id="rcExport">Export List CSV</button></div><div id="rcTable"></div></div><div class="card"><div class="toolbar" style="margin:0 0 12px"><h3 style="margin:0">Correction Log</h3><span class="muted" id="corrCount"></span><span class="grow"></span><button type="button" class="btn ghost" id="corrExport">Log CSV</button></div><div id="corrTable"></div></div></div>
         </div>
         <div id="rcModeXfer" hidden></div>
@@ -413,13 +413,13 @@ th.col-debited,td.col-debited{background:rgba(16,185,129,.15)!important;color:#0
       </section>
 
       <section id="v-reports" class="view">
-        <div class="card"><h3>1. Select Period &amp; Scope</h3><div class="toolbar" style="margin:0 0 12px;gap:10px;flex-wrap:wrap"><div class="seg" id="rpScopeSeg"><button type="button" data-rp-scope="all" class="on">1. Consolidated</button><button type="button" data-rp-scope="concern">2. Concern Wise</button><button type="button" data-rp-scope="bank">3. Bank Wise</button></div><button class="btn" type="button" onclick="openReportWizardModal()">🌐 Period Wizard</button><span class="muted" id="rpPeriodNote"></span></div><div class="grid" style="grid-template-columns:repeat(3,minmax(170px,260px))"><label>From<input type="date" id="rpFrom"></label><label>To<input type="date" id="rpTo"></label><label id="rpConcWrap">Concern Filter<select id="rpConc"></select></label></div><div class="toolbar" style="margin:8px 0 0"><button class="btn ghost" data-qp="all">All Time</button><button class="btn ghost" data-qp="this">This Month</button><button class="btn ghost" data-qp="last">Last Month</button></div></div>
+        <div class="card"><h3>1. Select Period &amp; Scope</h3><div class="toolbar" style="margin:0 0 12px;gap:10px;flex-wrap:wrap"><div class="seg" id="rpScopeSeg"><button type="button" data-rp-scope="all" class="on">1. Consolidated</button><button type="button" data-rp-scope="concern">2. Concern Wise</button><button type="button" data-rp-scope="bank">3. Bank Wise</button></div><button class="btn" type="button" onclick="openReportWizardModal()">Period Wizard</button><span class="muted" id="rpPeriodNote"></span></div><div class="grid" style="grid-template-columns:repeat(3,minmax(170px,260px))"><label>From<input type="date" id="rpFrom"></label><label>To<input type="date" id="rpTo"></label><label id="rpConcWrap">Concern Filter<select id="rpConc"></select></label></div><div class="toolbar" style="margin:8px 0 0"><button class="btn ghost" data-qp="all">All Time</button><button class="btn ghost" data-qp="this">This Month</button><button class="btn ghost" data-qp="last">Last Month</button></div></div>
         <div class="card"><h3>2. Select Banks</h3><div class="toolbar" style="margin:0 0 12px;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="rpAll">All</button><button class="btn ghost" id="rpNone">None</button><input id="rpBankSearch" placeholder="Search bank ledger..." style="max-width:240px;padding:7px 11px"><span class="muted" id="rpBankScopeHint" style="font-size:12px"></span></div><div id="rpBanks" class="picks"></div></div>
-        <div class="card"><h3>3. Data Download (Excel / CSV)</h3><div class="kpis" id="rpKpis"></div><div class="row"><label style="min-width:300px">Format<select id="rpMode"><option value="combined">Single Excel — All Selected Banks + Summary</option><option value="xlsxSep">Separate Excel File per Bank</option><option value="csv">Separate CSV per Bank</option></select></label><button class="btn" id="rpGo">⬇ Download</button></div></div>
+        <div class="card"><h3>3. Data Download (Excel / CSV)</h3><div class="kpis" id="rpKpis"></div><div class="row"><label style="min-width:300px">Format<select id="rpMode"><option value="combined">Single Excel - All Selected Banks + Summary</option><option value="xlsxSep">Separate Excel File per Bank</option><option value="csv">Separate CSV per Bank</option></select></label><button class="btn" id="rpGo">Download</button></div></div>
       </section>
 
       <section id="v-summary" class="view">
-        <div class="card" style="padding:14px 16px"><div class="toolbar" style="margin:0;gap:10px;flex-wrap:wrap"><div class="seg" id="sumViewSeg"><button type="button" data-sum-mode="concern" class="on">Concern-wise</button><button type="button" data-sum-mode="bank">Bank-wise</button></div><select id="sumConcSel" style="max-width:210px"></select><select id="sumBankSel" style="max-width:220px"></select><input type="date" id="sumFrom" style="width:142px;padding:7px 10px"><input type="date" id="sumTo" style="width:142px;padding:7px 10px"><button type="button" class="btn ghost" onclick="openReportWizardModal()">🌐 Period</button><label class="checkpill" style="padding:5px 11px;font-size:12.5px"><input type="checkbox" id="sumHideZero" checked> Hide 0 Heads</label><span class="grow"></span><button type="button" class="btn ghost" onclick="show('reports')">⬇ Data Download</button></div></div>
+        <div class="card" style="padding:14px 16px"><div class="toolbar" style="margin:0;gap:10px;flex-wrap:wrap"><div class="seg" id="sumViewSeg"><button type="button" data-sum-mode="concern" class="on">Concern-wise</button><button type="button" data-sum-mode="bank">Bank-wise</button></div><select id="sumConcSel" style="max-width:210px"></select><select id="sumBankSel" style="max-width:220px"></select><input type="date" id="sumFrom" style="width:142px;padding:7px 10px"><input type="date" id="sumTo" style="width:142px;padding:7px 10px"><button type="button" class="btn ghost" onclick="openReportWizardModal()">Period</button><label class="checkpill" style="padding:5px 11px;font-size:12.5px"><input type="checkbox" id="sumHideZero" checked> Hide 0 Heads</label><span class="grow"></span><button type="button" class="btn ghost" onclick="show('reports')">Data Download</button></div></div>
         <div class="kpis" id="sumKpis"></div>
         <div class="card" id="sumMatrixCard" style="padding:0;overflow:hidden"><div id="sumExecBanner" class="exec-rep-banner"></div><div id="sumMatrixWrap" class="exec-matrix-wrap"></div></div>
         <div class="card"><h3>Interbank &amp; Sister Concern Transfer Cross-Check</h3><div class="kpis" id="sumXferKpis" style="margin-bottom:12px"></div><div id="sumXferTable"></div></div>
@@ -429,12 +429,12 @@ th.col-debited,td.col-debited{background:rgba(16,185,129,.15)!important;color:#0
 
       <section id="v-custom" class="view">
         <div class="card">
-          <div class="toolbar" style="margin:0 0 12px"><div><h2 style="margin:0">Custom Analysis Report</h2><div class="muted" style="font-size:12px">Filter by bank, concern, head and date; view grouped totals</div></div><span class="grow"></span><button class="btn ghost" id="cuExport" type="button">⬇ Export CSV</button></div>
+          <div class="toolbar" style="margin:0 0 12px"><div><h2 style="margin:0">Custom Analysis Report</h2><div class="muted" style="font-size:12px">Filter by bank, concern, head and date; view grouped totals</div></div><span class="grow"></span><button class="btn ghost" id="cuExport" type="button">Export CSV</button></div>
           <div class="grid">
             <label>Bank (hold Ctrl for multiple)<select id="cuBank" multiple size="4"></select></label>
             <label>Concern<select id="cuConc"></select></label>
             <label>Head<select id="cuHead"></select></label>
-            <label>Group By<select id="cuGroup"><option value="bank">Bank</option><option value="concern">Concern</option><option value="head">Head</option><option value="bank_head">Bank × Head</option></select></label>
+            <label>Group By<select id="cuGroup"><option value="bank">Bank</option><option value="concern">Concern</option><option value="head">Head</option><option value="bank_head">Bank x Head</option></select></label>
             <label>From<input id="cuFrom" type="date"></label>
             <label>To<input id="cuTo" type="date"></label>
           </div>

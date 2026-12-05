@@ -54,7 +54,7 @@
     for (const c of st.concerns || []) out.push(rec('CONCERN', { CONCERN: c }));
     for (const b of st.banks || []) out.push(rec('BANK', { ID: b.id, LEDGER: b.ledger, BANKNAME: b.bankName, ACNO: b.acNo, BRANCH: b.branch, HOLDER: b.holder, CONCERN: b.concern }));
     for (const h of st.heads || []) out.push(rec('HEAD', { ID: h.id, HEADNAME: h.name, HEADGROUP: h.group, KEYWORDS: (h.keywords || []).join('|') }));
-    const CH = 4000;
+    const CH = 10000;
     for (let i = 0; i < entries.length; i += CH) {
       const end = Math.min(entries.length, i + CH);
       for (let j = i; j < end; j++) {
@@ -139,7 +139,7 @@
     const head = rows[0].map((c) => String(c).trim().toUpperCase());
     const rc = head.indexOf('RECORD');
     if (rc < 0) { T.notRecognized = true; return T; }
-    const CH = 4000;
+    const CH = 10000;
     for (let s = 1; s < rows.length; s += CH) {
       const end = Math.min(rows.length, s + CH);
       for (let r = s; r < end; r++) {
@@ -170,7 +170,7 @@
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([SHEET_COLS.BANKS].concat((st.banks || []).map((b) => [b.id, b.ledger, b.bankName, b.acNo, b.branch, b.holder, b.concern]))), 'BANKS'); step(20); await tick();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([SHEET_COLS.HEADS].concat((st.heads || []).map((x) => [x.id, x.name, x.group, (x.keywords || []).join('|')]))), 'HEADS'); step(30); await tick();
     const aoa = [SHEET_COLS.ENTRIES];
-    const CH = 5000;
+    const CH = 15000;
     for (let i = 0; i < entries.length; i += CH) {
       const end = Math.min(entries.length, i + CH);
       for (let j = i; j < end; j++) {
@@ -204,7 +204,7 @@
         if (nm.includes('ENTR')) type = 'ENTRY'; else if (nm.includes('BANK')) type = 'BANK'; else if (nm.includes('CONCERN')) type = 'CONCERN'; else if (nm.includes('HEAD')) type = 'HEAD';
         if (type) {
           recognized = true;
-          const CH = 4000;
+          const CH = 10000;
           for (let i = 0; i < rows.length; i += CH) {
             const end = Math.min(rows.length, i + CH);
             for (let j = i; j < end; j++) addRecord(type, rows[j], T, h);
@@ -304,3 +304,4 @@
 
   global.BPABackup = { UNIFIED, SHEET_COLS, FORMAT_VERSION, buildCsv, parseCsv, buildWorkbook, parseWorkbook, fromJson, findDuplicates, dropIndexes, cleanBom };
 })(typeof window !== 'undefined' ? window : globalThis);
+

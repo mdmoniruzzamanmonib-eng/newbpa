@@ -1,5 +1,5 @@
 /*
- * Bank Posting Analyzer — central backend (Google Apps Script, Web App)
+ * Bank Posting Analyzer - central backend (Google Apps Script, Web App)
  * ---------------------------------------------------------------------------
  * Deploy: Apps Script project -> paste this file -> Deploy > New deployment
  *         > Web app > Execute as: Me, Who has access: Anyone > copy the /exec URL.

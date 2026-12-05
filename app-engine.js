@@ -117,7 +117,7 @@
   function num(v) {
     if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
     if (v == null || v === '') return 0;
-    const cleaned = String(v).replace(/[,৳$\s]/g, '').replace(/\(([^)]+)\)/, '-$1');
+    const cleaned = String(v).replace(/[,\u09F3$\s]/g, '').replace(/\(([^)]+)\)/, '-$1');
     const n = parseFloat(cleaned);
     return Number.isFinite(n) ? n : 0;
   }
@@ -322,7 +322,7 @@
     m.innerHTML = `<div class="sheet${wide ? ' wide' : ''}">
       <div class="win-bar">
         <span>${esc(title)}</span>
-        ${lockClose ? '' : '<button type="button" class="win-x" id="modalCloseBtn" title="Close">✕</button>'}
+        ${lockClose ? '' : '<button type="button" class="win-x" id="modalCloseBtn" title="Close">x</button>'}
       </div>
       <div id="modalBody">${bodyHtml}</div>
     </div>`;
@@ -388,7 +388,7 @@
   }
 
   /* ---------- Special rules: Group -> Particulars -> Sister bank -> Party -> Head ---------- */
-  let spDraft = { side: 'debit', group: '', parts: [], sis: 'ALL', party: 'ALL', head: '' };
+  let spDraft = { side: 'debit', concern: '', bank: '', group: '', parts: [], sis: 'ALL', party: 'ALL', head: '' };
 
   function uniqVals(list) {
     const m = new Map();
@@ -403,6 +403,8 @@
 
   function specialRuleMatches(sr, row) {
     if (norm(sr.group) !== norm(row.grp)) return false;
+    if (sr.concern && norm(sr.concern) !== getRowConcern(row)) return false;
+    if (sr.bank && norm(sr.bank) !== norm(row.ledger)) return false;
     if (sr.parts && sr.parts.length && !sr.parts.some((p) => norm(p) === norm(row.part))) return false;
     if (sr.sis && sr.sis !== 'ALL' && norm(sr.sis) !== norm(row.sis)) return false;
     if (sr.party && sr.party !== 'ALL' && norm(sr.party) !== norm(row.party)) return false;
@@ -555,19 +557,18 @@
   }
 
   function autoSyncDelay() {
-    return state.entries.length > 3000 ? 2000 : 1500; // sync is delta now, so big files need no long wait
+    return 200;
   }
 
   let saveTimer = null;
   function persistState(triggerSync = true) {
-    state.mutSeq = (state.mutSeq || 0) + 1;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
       if (window.BPASync) {
         await window.BPASync.dbSet('app_state_v1', getPayload());
         if (triggerSync) queueRemoteSync(autoSyncDelay());
       }
-    }, state.entries.length > 3000 ? 900 : 250);
+    }, 50);
   }
 
   async function loadInitialState() {
@@ -639,7 +640,7 @@
   function applyUserChrome() {
     const u = state.currentUser;
     if (!u) return;
-    if ($('activeUserBadge')) $('activeUserBadge').textContent = `👤 ${u.userId}`;
+    if ($('activeUserBadge')) $('activeUserBadge').textContent = `${u.userId}`;
     const isAdmin = !!(u.canAdmin || u.role === 'ADMIN');
     if ($('navAllBanksBtn')) $('navAllBanksBtn').hidden = !isAdmin;
     if ($('bmAllTab')) $('bmAllTab').hidden = !isAdmin;
@@ -686,7 +687,6 @@
   let pendingCount = 0;
   let syncRunning = false;
   let syncQueued = false;
-  const PUSH_CHUNK = 5000; // ops per server call: 150k rows = 30 calls instead of 150
   let syncTimer2 = null;
   let authOrgs = [];
   let authResetUser = '';
@@ -695,13 +695,10 @@
   function snapshotNow() {
     const o = {};
     SNAP_KEYS.forEach((k) => { o[k] = state[k]; });
-    o.settings = Object.assign({}, state.settings || {});
-    delete o.settings.bgDataUrl; // background picture is per device, never sent to the server
     return JSON.parse(JSON.stringify(o));
   }
-  /* every change calls persistState(), so a counter tells us cheaply if anything changed */
-  function localChangedSince(seq) {
-    return (state.mutSeq || 0) !== seq;
+  function localChangedSince(snap) {
+    return JSON.stringify(snapshotNow()) !== JSON.stringify(snap);
   }
   function cloudOn() { return !!(state.cloudCfg && state.cloudCfg.url && state.token); }
   function remote(action, body) { return window.BPASync.remoteCall(state.cloudCfg, state.token, action, body || {}); }
@@ -726,11 +723,11 @@
     state.syncRev = rev || state.syncRev || 0;
     state.banks = Array.isArray(d.banks) ? d.banks : [];
     state.concerns = Array.isArray(d.concerns) ? d.concerns : [];
-    state.heads = normalizeHeads(Array.isArray(d.heads) && d.heads.length ? d.heads : state.heads);
+    state.heads = normalizeHeads(Array.isArray(d.heads) && d.heads.length ? d.heads : null);
     state.uploads = Array.isArray(d.uploads) ? d.uploads : [];
     state.specialRules = Array.isArray(d.specialRules) ? d.specialRules : [];
     state.reconCorr = Array.isArray(d.reconCorr) ? d.reconCorr : [];
-    if (isAdminUser() && d.settings) state.settings = Object.assign({ theme: 'aqua', bgDataUrl: '', pageSize: 100 }, d.settings, { bgDataUrl: state.settings.bgDataUrl || '' });
+    if (isAdminUser() && d.settings) state.settings = Object.assign({ theme: 'aqua', bgDataUrl: '', pageSize: 100 }, d.settings);
     rebuildBankMap();
     if (state.entries.some((r) => !headOf(r) || !r.headCr)) reclassifyAll();
     applyThemeSettings();
@@ -748,11 +745,11 @@
   let syncProg = { running: false, phase: '', pct: 0, msg: '', bad: false };
   function paintSyncStatus() {
     const running = syncProg.running;
-    const text = running ? `${syncProg.phase} · ${syncProg.pct}%` : (syncProg.msg || 'Idle');
-    if (window.BPASync) window.BPASync.updateBadge(running ? '☁ ' + text : (syncProg.msg || '☁ Drive Ready'), running ? '' : (syncProg.bad ? 'err' : 'ok'));
+    const text = running ? `${syncProg.phase} . ${syncProg.pct}%` : (syncProg.msg || 'Idle');
+    if (window.BPASync) window.BPASync.updateBadge(running ? '' + text : (syncProg.msg || 'Drive Ready'), running ? '' : (syncProg.bad ? 'err' : 'ok'));
     const t = $('syncStatusText'); if (t) t.textContent = text;
     const bar = $('syncStatusBar'); if (bar) bar.style.width = syncProg.pct + '%';
-    const btn = $('gdPushBtn'); if (btn) btn.textContent = running ? `⏳ Syncing… ${syncProg.pct}%` : '☁ Sync Now (send + receive)';
+    const btn = $('gdPushBtn'); if (btn) btn.textContent = running ? `Syncing... ${syncProg.pct}%` : 'Sync Now (send + receive)';
   }
   function setSyncProg(patch) { syncProg = Object.assign({}, syncProg, patch); paintSyncStatus(); }
 
@@ -761,7 +758,7 @@
     if (!cloudOn()) return { ok: false, error: 'Not signed in' };
     if (syncRunning) { syncQueued = true; return { ok: false, skipped: true }; }
     if (!navigator.onLine) {
-      setSyncProg({ msg: '📴 Offline — saved on this device', bad: false });
+      setSyncProg({ msg: 'Offline - saved on this device', bad: false });
       return { ok: false, offline: true };
     }
     syncRunning = true;
@@ -769,33 +766,79 @@
     let result = null;
     try {
       const admin = isAdminUser();
-      const seq = state.mutSeq || 0;
       const sent = snapshotNow();
-      const ops = canEdit() ? window.BPASync.diffToOps(state.syncBase || emptyBase(), sent, admin) : [];
+
+      // If this is initial sync (no syncBase) or opts.fullSync, send everything in one bulkReplace
+      const isInitialSync = !state.syncBase || opts.fullSync;
+      let ops = [];
+      if (isInitialSync && canEdit()) {
+        // Send full dataset as bulkReplace - much faster than diff
+        setSyncProg({ phase: 'Preparing full sync', pct: 5 });
+        const out = await remote('push', {
+          ops: [{
+            type: 'entry.bulkReplace',
+            entries: sent.entries || []
+          }]
+        });
+        state.syncBase = sent;
+        state.syncRev = out.rev || 0;
+        if (window.BPASync) window.BPASync.dbSet('sync_base_v1', { snap: state.syncBase, rev: state.syncRev });
+        setSyncProg({ phase: 'Full sync sent, receiving merged data', pct: 50 });
+        // Use pullAll for initial sync to get everything in one go
+        const pulled = await remote('pullAll', {});
+        if (pulled && pulled.data) {
+          applyServerData(pulled.data || {}, pulled.me, pulled.full, pulled.rev);
+          renderCurrentView();
+          updateHeaderBadges();
+          applyUserChrome();
+          result = { ok: true, pushed: sent.entries?.length || 0, rejected: [] };
+          setSyncProg({ msg: 'Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), bad: false, pct: 100, phase: 'Done' });
+          return result;
+        }
+      } else {
+        ops = canEdit() ? window.BPASync.diffToOps(state.syncBase || emptyBase(), sent, admin) : [];
+      }
       let rejected = [];
       if (ops.length) {
-        let done = 0;
-        for (let i = 0; i < ops.length; i += PUSH_CHUNK) {
-          setSyncProg({ phase: `Sending ${done.toLocaleString()}/${ops.length.toLocaleString()}`, pct: Math.round((done / ops.length) * 90) });
-          const chunk = ops.slice(i, i + PUSH_CHUNK);
-          const out = await remote('push', { ops: chunk });
+        // Group ops by type for bulk processing
+        const addOps = ops.filter(o => o.type === 'entry.add');
+        const updateOps = ops.filter(o => o.type === 'entry.update');
+        const otherOps = ops.filter(o => o.type !== 'entry.add' && o.type !== 'entry.update');
+
+        if (addOps.length) {
+          setSyncProg({ phase: `Bulk adding ${addOps.length} entries`, pct: 10 });
+          const out = await remote('push', { ops: [{ type: 'entry.bulkAdd', entries: addOps.map(o => o.entry) }] });
           rejected = rejected.concat(out.rejected || []);
-          done += chunk.length;
+        }
+        if (updateOps.length) {
+          setSyncProg({ phase: `Bulk updating ${updateOps.length} entries`, pct: 30 });
+          const out = await remote('push', { ops: [{ type: 'entry.bulkUpdate', patches: updateOps.map(o => ({ id: o.id, patch: o.patch })) }] });
+          rejected = rejected.concat(out.rejected || []);
+        }
+        if (otherOps.length) {
+          let done = 0;
+          for (let i = 0; i < otherOps.length; i += 5000) {
+            setSyncProg({ phase: `Sending ${done.toLocaleString()}/${otherOps.length.toLocaleString()}`, pct: Math.round(50 + (done / otherOps.length) * 40) });
+            const chunk = otherOps.slice(i, i + 5000);
+            const out = await remote('push', { ops: chunk });
+            rejected = rejected.concat(out.rejected || []);
+            done += chunk.length;
+          }
         }
         state.syncBase = sent;
       }
-      if (localChangedSince(seq)) {
+      if (localChangedSince(sent)) {
         syncQueued = true;
         result = { ok: true, pushed: ops.length, rejected, pendingLocal: true };
-        setSyncProg({ msg: '☁ Local changes waiting for next sync', bad: false });
+        setSyncProg({ msg: 'Local changes waiting for next sync', bad: false });
         return result;
       }
       setSyncProg({ phase: 'Receiving merged data', pct: 92 });
       const pulled = await remote('pull', { since: state.syncRev || 0 });
-      if (localChangedSince(seq)) {
+      if (localChangedSince(sent)) {
         syncQueued = true;
         result = { ok: true, pushed: ops.length, rejected, pendingLocal: true };
-        setSyncProg({ msg: '☁ Local changes waiting for next sync', bad: false });
+        setSyncProg({ msg: 'Local changes waiting for next sync', bad: false });
         return result;
       }
       setSyncProg({ phase: 'Applying', pct: 98 });
@@ -805,11 +848,11 @@
       applyUserChrome();
       if (rejected.length) toast(`Server rejected ${rejected.length} change(s): ${rejected[0].reason}`, true);
       result = { ok: true, pushed: ops.length, rejected };
-      setSyncProg({ msg: '☁ Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), bad: false, pct: 100, phase: 'Done' });
+      setSyncProg({ msg: 'Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), bad: false, pct: 100, phase: 'Done' });
       return result;
     } catch (err) {
       const msg = String((err && err.message) || err);
-      setSyncProg({ msg: '⚠ Sync failed: ' + msg, bad: true });
+      setSyncProg({ msg: 'Sync failed: ' + msg, bad: true });
       if (/expired|Not signed in|not active/i.test(msg)) { handleSessionExpired(msg); }
       result = { ok: false, error: msg };
       return result;
@@ -833,8 +876,9 @@
       state.orgs = (o.orgs || []).filter((x) => x.id === user.orgId);
     } catch (_) {}
     applyUserChrome();
+    await syncNow({ quiet: true });
+    applyUserChrome();
     show(canUserView('home') ? 'home' : ((user.views || [])[0] || 'entry'));
-    syncNow({ quiet: true }); // runs in background; screen refreshes when it finishes
     if (isAdminRec(user)) refreshPendingCount(true);
   }
 
@@ -843,7 +887,7 @@
     try {
       const p = await remote('pendingUsers', {});
       pendingCount = (p.users || []).length;
-      if (notify && pendingCount) toast(`${pendingCount} new registration waiting for approval (Settings → User Setup)`);
+      if (notify && pendingCount) toast(`${pendingCount} new registration waiting for approval (Settings -> User Setup)`);
     } catch (_) {}
   }
 
@@ -859,7 +903,7 @@
     const uid = ($('lgUser').value || '').trim();
     const pw = $('lgPass').value || '';
     if (!uid || !pw) return authMsg('Enter User ID and password.');
-    authMsg('Signing in…', true);
+    authMsg('Signing in...', true);
     try {
       const out = await window.BPASync.remoteCall(state.cloudCfg, '', 'login', { userId: uid, password: pw });
       ssSet(SS_TOK, out.token);
@@ -873,7 +917,7 @@
   }
 
   function orgOptions() {
-    return authOrgs.map((o) => `<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('') || '<option value="">No organization yet — ask admin</option>';
+    return authOrgs.map((o) => `<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('') || '<option value="">No organization yet - ask admin</option>';
   }
 
   function renderAuth(mode, note) {
@@ -891,7 +935,7 @@
           <label>User ID / Email<input id="lgUser" autocomplete="username" placeholder="Enter your User ID or Email"></label>
           <label>Password<input id="lgPass" type="password" autocomplete="current-password"></label>
         </div>
-        <div class="row end" style="margin-top:8px"><button type="button" class="btn" id="lgSubmit">Sign In →</button></div>`,
+        <div class="row end" style="margin-top:8px"><button type="button" class="btn" id="lgSubmit">Sign In -></button></div>`,
       register: `
         <p class="muted" style="margin:0 0 8px">Organization select kore form pura-pura fill korun. Admin approve korle User ID ar password email-e pathano hobe.</p>
         <div class="grid">
@@ -983,7 +1027,7 @@
     state.token = '';
     state.currentUser = null;
     document.body.classList.add('app-locked');
-    openModal('🔐 Sign In Required', '<div id="authBox"><p class="muted">Server er sathe connect hocche…</p></div>', false, true);
+    openModal('Sign In Required', '<div id="authBox"><p class="muted">Server er sathe connect hocche...</p></div>', false, true);
     try {
       const o = await window.BPASync.remoteCall(state.cloudCfg, '', 'publicOrgs', {});
       authOrgs = o.orgs || [];
@@ -1114,13 +1158,13 @@
     if ($('activeConcBadge')) $('activeConcBadge').textContent = `Concern: ${state.activeConcern === 'ALL' ? 'All' : state.activeConcern}`;
     if ($('periodWizardBtn')) {
       $('periodWizardBtn').textContent = (state.periodFrom || state.periodTo)
-        ? `📅 ${state.periodFrom || '...'} → ${state.periodTo || '...'}`
-        : '📅 All Dates';
+        ? `${state.periodFrom || '...'} -> ${state.periodTo || '...'}`
+        : 'All Dates';
     }
     if ($('idSummary')) {
-      $('idSummary').textContent = `${state.entries.length.toLocaleString()} Rows · ${unidentified.size} Unidentified`;
+      $('idSummary').textContent = `${state.entries.length.toLocaleString()} Rows . ${unidentified.size} Unidentified`;
     }
-    if ($('notifBtn')) $('notifBtn').textContent = `🔔 ${totalAlerts}`;
+    if ($('notifBtn')) $('notifBtn').textContent = `Alerts ${totalAlerts}`;
     if ($('status')) $('status').textContent = navigator.onLine ? 'Online' : 'Offline';
 
     $$('[data-amode]').forEach((b) => b.classList.toggle('on', b.dataset.amode === state.amode));
@@ -1215,7 +1259,7 @@
       };
       if (!A) { row.reason = 'Source bank Bank Setup-e kono concern-e nei'; results.push(row); continue; }
       const B = counterpartyConcern(d, A, keys);
-      if (!B) { row.reason = `Particulars "${d.part || '—'}" Bank Setup-er kono concern-er naam na`; results.push(row); continue; }
+      if (!B) { row.reason = `Particulars "${d.part || '-'}" Bank Setup-er kono concern-er naam na`; results.push(row); continue; }
       row.toConcern = concernDisplay(B);
       let best = null;
       let bestDd = 99999;
@@ -1240,7 +1284,7 @@
       const B = bankConcernKey(c.ledger);
       const A = B ? counterpartyConcern(c, B, keys) : '';
       results.push({
-        type: 'sister', date: c.date, fromBank: '', fromConcern: A ? concernDisplay(A) : (c.part || '—'),
+        type: 'sister', date: c.date, fromBank: '', fromConcern: A ? concernDisplay(A) : (c.part || '-'),
         ref: c.ref || '', narr: c.narr || c.part || '', amount: c.cr, debitRow: null, creditRow: c,
         matched: false, matchDate: '', toBank: c.ledger, toConcern: B ? concernDisplay(B) : '',
         reason: 'Matching debit paoa jay nai'
@@ -1299,7 +1343,7 @@
         type: o.type,
         date: o.row.date,
         fromBank: o.row.ledger,
-        toBank: best ? best.row.ledger : (o.row.sis || o.row.party || '—'),
+        toBank: best ? best.row.ledger : (o.row.sis || o.row.party || '-'),
         amount: o.amt,
         ref: o.row.ref || '',
         narr: o.row.narr || o.row.part || '',
@@ -1313,7 +1357,7 @@
         results.push({
           type: i.type,
           date: i.row.date,
-          fromBank: i.row.sis || i.row.party || '—',
+          fromBank: i.row.sis || i.row.party || '-',
           toBank: i.row.ledger,
           amount: i.amt,
           ref: i.row.ref || '',
@@ -1352,7 +1396,7 @@
 
     const u = state.currentUser;
     $('homeGreet').textContent = `Welcome, ${(u && (u.name || u.userId)) || 'User'}`;
-    $('homeSub').textContent = `${(state.orgs[0] && state.orgs[0].name) || 'Nabil Group'} · ${rows.length.toLocaleString()} Transactions Loaded`;
+    $('homeSub').textContent = `${(state.orgs[0] && state.orgs[0].name) || 'Nabil Group'} . ${rows.length.toLocaleString()} Transactions Loaded`;
 
     $('homeStatGrid').innerHTML = `
       <div class="exec-stat"><div class="lbl">Total Debit (Outflow)</div><div class="val">${fmtCompact(dr)}</div><div class="sub">${fmt(dr)}</div></div>
@@ -1407,8 +1451,8 @@
         </div>
       </div>
       <div class="row" style="gap:8px">
-        <button type="button" class="btn" onclick="show('summary')">Executive Matrix →</button>
-        <button type="button" class="btn ghost" id="pulseIdBtn" style="background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.2)">🏦 Bank Identify</button>
+        <button type="button" class="btn" onclick="show('summary')">Executive Matrix -></button>
+        <button type="button" class="btn ghost" id="pulseIdBtn" style="background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.2)">Bank Identify</button>
       </div>
     `;
     const pid = $('pulseIdBtn');
@@ -1447,7 +1491,7 @@
     if (!canEdit()) return toast('Read-only permission.', true);
     const r = state.entries.find((x) => x.id === rowId);
     if (!r) return;
-    openModal('✏ Edit Entry & Posting Head', `
+    openModal(' Edit Entry & Posting Head', `
       <div class="grid">
         <label>Ledger Name *<input id="ed_ledger" value="${esc(r.ledger)}"></label>
         <label>Date<input id="ed_date" type="date" value="${esc(r.date)}"></label>
@@ -1506,13 +1550,13 @@
 
     const pager = `
       <div class="row" style="justify-content:space-between;margin-top:10px">
-        <span class="muted">Page ${state.entryPage} of ${totalPages} (${start + 1}–${Math.min(start + ps, list.length)} of ${list.length.toLocaleString()})</span>${colFilterActive(colCtx.entry) ? '<button type="button" class="btn ghost" data-cf-clear style="padding:4px 10px;font-size:12px">Clear column filters</button>' : ''}
+        <span class="muted">Page ${state.entryPage} of ${totalPages} (${start + 1}-${Math.min(start + ps, list.length)} of ${list.length.toLocaleString()})</span>${colFilterActive(colCtx.entry) ? '<button type="button" class="btn ghost" data-cf-clear style="padding:4px 10px;font-size:12px">Clear column filters</button>' : ''}
         <div class="row" style="gap:6px">
           <select id="epSize" style="width:auto;padding:5px 10px;font-size:12px">${[50, 100, 250, 500].map((n) => `<option value="${n}" ${ps === n ? 'selected' : ''}>${n}/page</option>`).join('')}</select>
-          <button type="button" class="btn ghost" id="epFirst" ${state.entryPage <= 1 ? 'disabled' : ''}>«</button>
-          <button type="button" class="btn ghost" id="epPrev" ${state.entryPage <= 1 ? 'disabled' : ''}>← Prev</button>
-          <button type="button" class="btn ghost" id="epNext" ${state.entryPage >= totalPages ? 'disabled' : ''}>Next →</button>
-          <button type="button" class="btn ghost" id="epLast" ${state.entryPage >= totalPages ? 'disabled' : ''}>»</button>
+          <button type="button" class="btn ghost" id="epFirst" ${state.entryPage <= 1 ? 'disabled' : ''}><<</button>
+          <button type="button" class="btn ghost" id="epPrev" ${state.entryPage <= 1 ? 'disabled' : ''}><- Prev</button>
+          <button type="button" class="btn ghost" id="epNext" ${state.entryPage >= totalPages ? 'disabled' : ''}>Next -></button>
+          <button type="button" class="btn ghost" id="epLast" ${state.entryPage >= totalPages ? 'disabled' : ''}>>></button>
         </div>
       </div>`;
 
@@ -1535,8 +1579,8 @@
               <td class="num pos">${r.cr ? fmt(r.cr) : ''}</td>
               <td class="wrap">${esc(r.narr)}</td>
               <td class="row" style="gap:4px;flex-wrap:nowrap">
-                <button type="button" class="btn ghost" data-edit-id="${esc(r.id)}" style="padding:4px 8px;font-size:11px" title="Edit">✏</button>
-                <button type="button" class="del" data-del-id="${esc(r.id)}" title="Delete">✕</button>
+                <button type="button" class="btn ghost" data-edit-id="${esc(r.id)}" style="padding:4px 8px;font-size:11px" title="Edit">Edit</button>
+                <button type="button" class="del" data-del-id="${esc(r.id)}" title="Delete">x</button>
               </td>
             </tr>`;
           }).join('')}
@@ -1717,7 +1761,7 @@
       fresh.push(r);
     }
     added = fresh;
-    for (let k = 0; k < added.length; k += 5000) Array.prototype.push.apply(state.entries, added.slice(k, k + 5000));
+    for (let k = 0; k < added.length; k += 10000) Array.prototype.push.apply(state.entries, added.slice(k, k + 10000));
     const cleaned = dedupeEntries();
 
     const ledgers = new Map();
@@ -1772,29 +1816,29 @@
           batchCtx.base = (i / n) * 100;
           batchCtx.span = 100 / n;
           batchCtx.current = null;
-          outer(batchCtx.base, `FILE ${i + 1} / ${n} · ${f.name}`);
+          outer(batchCtx.base, `FILE ${i + 1} / ${n} . ${f.name}`);
           try {
             await handleGenericFileImport(f);
           } catch (e) {
-            lines.push({ ok: false, text: `✖ ${f.name} — ${e.message || e}` });
+            lines.push({ ok: false, text: `- ${f.name} - ${e.message || e}` });
             showLog();
             continue;
           }
           const st = batchCtx.current;
           if (st && st.count) {
             saved += st.count;
-            const dupTxt = st.dups ? ` · ${st.dups.toLocaleString()} duplicate skipped` : '';
-            lines.push({ ok: true, text: `✔ ${f.name} — ${st.count.toLocaleString()} new rows saved${dupTxt} · concern: ${st.concerns.join(', ') || 'Unassigned'}` });
+            const dupTxt = st.dups ? ` . ${st.dups.toLocaleString()} duplicate skipped` : '';
+            lines.push({ ok: true, text: `+ ${f.name} - ${st.count.toLocaleString()} new rows saved${dupTxt} . concern: ${st.concerns.join(', ') || 'Unassigned'}` });
             st.banks.forEach((b) => {
               const tag = b.listed ? `${b.bank || 'listed'}` : 'not in Bank Setup';
-              lines.push({ ok: true, text: `      ↳ ${b.ledger} [${tag}] · ${b.rows.toLocaleString()} rows${b.concern ? ` · ${b.concern}` : ''}` });
+              lines.push({ ok: true, text: `      ${b.ledger} [${tag}] . ${b.rows.toLocaleString()} rows${b.concern ? ` . ${b.concern}` : ''}` });
             });
           } else if (st && st.dups) {
-            lines.push({ ok: false, text: `⚠ ${f.name} — all ${st.dups.toLocaleString()} rows already in data, nothing added` });
+            lines.push({ ok: false, text: `${f.name} - all ${st.dups.toLocaleString()} rows already in data, nothing added` });
           } else {
-            lines.push({ ok: false, text: `✖ ${f.name} — no rows imported (unsupported or empty)` });
+            lines.push({ ok: false, text: `- ${f.name} - no rows imported (unsupported or empty)` });
           }
-          if (st && st.cleaned) lines.push({ ok: true, text: `   ℹ removed ${st.cleaned.toLocaleString()} duplicate row(s) already present` });
+          if (st && st.cleaned) lines.push({ ok: true, text: `   removed ${st.cleaned.toLocaleString()} duplicate row(s) already present` });
           showLog();
         }
       } finally {
@@ -1900,7 +1944,7 @@
 
   function fmtStamp(iso) {
     const d = new Date(iso);
-    return isNaN(d) ? '—' : d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return isNaN(d) ? '-' : d.toLocaleString('en-US', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   }
 
   function renderUploadHistory() {
@@ -1915,7 +1959,7 @@
         <th>#</th><th>File Name</th><th>Uploaded On</th><th>Uploaded By</th><th style="text-align:right">Rows Imported</th><th style="text-align:right">Still in Analysis</th><th>Action</th>
       </tr></thead><tbody>
         ${list.map((u, i) => `<tr>
-          <td>${i + 1}</td><td>${esc(u.file || '')}</td><td>${esc(fmtStamp(u.uploadedAt))}</td><td>${esc(u.by || '—')}</td>
+          <td>${i + 1}</td><td>${esc(u.file || '')}</td><td>${esc(fmtStamp(u.uploadedAt))}</td><td>${esc(u.by || '-')}</td>
           <td style="text-align:right">${(u.rows || 0).toLocaleString()}</td>
           <td style="text-align:right">${(live[u.id] || 0).toLocaleString()}</td>
           <td><button type="button" class="btn danger" data-up-del="${esc(u.id)}">Remove</button></td>
@@ -1934,12 +1978,12 @@
       confirmThenAuthorize(`Remove upload record "${name}"? No data from it is in analysis now.`, () => removeUploadRecord(id, 'none'));
       return;
     }
-    openModal('🗂 Remove Upload', `
+    openModal('Remove Upload', `
       <p style="margin:0 0 10px"><b>${esc(name)}</b> theke <b>${live.toLocaleString()}</b> ta data ekhon analysis-e merge ache.</p>
       <p class="muted" style="margin:0 0 12px">Ki korben?</p>
       <div class="picks">
-        <button type="button" class="pick" id="upKeep" style="text-align:left"><span>💾</span><b>Keep data</b><span class="muted">Upload record remove; analysis-er data thakbe</span></button>
-        <button type="button" class="pick" id="upDelete" style="text-align:left"><span>🗑</span><b>Delete data too</b><span class="muted">Record ar ei upload-er ${live.toLocaleString()} ta entry delete</span></button>
+        <button type="button" class="pick" id="upKeep" style="text-align:left"><span></span><b>Keep data</b><span class="muted">Upload record remove; analysis-er data thakbe</span></button>
+        <button type="button" class="pick" id="upDelete" style="text-align:left"><span></span><b>Delete data too</b><span class="muted">Record ar ei upload-er ${live.toLocaleString()} ta entry delete</span></button>
       </div>
       <div class="row end" style="margin-top:12px"><button type="button" class="btn ghost" id="upCancel">Cancel</button></div>`);
     $('upCancel').onclick = closeModal;
@@ -1991,8 +2035,8 @@
       const url = (isImg || isVid) && a.blob ? URL.createObjectURL(a.blob) : '';
       if (url) state.attUrls.push(url);
       return `<div class="att">
-        <button type="button" class="del" data-del-att="${esc(a.id)}">✕</button>
-        ${isImg ? `<img src="${url}" alt="">` : (isVid ? `<video src="${url}" controls></video>` : '<div class="fileicon">📄</div>')}
+        <button type="button" class="del" data-del-att="${esc(a.id)}">x</button>
+        ${isImg ? `<img src="${url}" alt="">` : (isVid ? `<video src="${url}" controls></video>` : '<div class="fileicon"></div>')}
         <div class="attname" title="${esc(a.name)}">${esc(a.name)}</div>
         <button type="button" class="btn ghost" data-dl-att="${esc(a.id)}" style="padding:4px 8px;font-size:11px">Download</button>
       </div>`;
@@ -2029,8 +2073,8 @@
       return `<label class="multi-item"><input type="checkbox" data-pc="${esc(c)}" ${chk ? 'checked' : ''}><span>${esc(c)}</span></label>`;
     }).join('');
     $('postConcDropBtn').textContent = state.postConcerns.includes('ALL')
-      ? 'Concern: All ▾'
-      : `Concern: ${state.postConcerns.length} Selected ▾`;
+      ? 'Concern: All '
+      : `Concern: ${state.postConcerns.length} Selected `;
 
     $$('[data-pc]', $('postingConcBar')).forEach((cb) => {
       cb.onchange = () => {
@@ -2151,8 +2195,8 @@
 
     const prof = getBankProfile(curB);
     $('bankProfileBanner').innerHTML = prof
-      ? `<div><b>${esc(prof.bankName || curB)}</b> · A/C: <code>${esc(prof.acNo || '—')}</code> · Branch: ${esc(prof.branch || '—')} · Concern: <span class="chip">${esc(prof.concern || 'UNASSIGNED')}</span></div><button type="button" class="btn ghost" id="editThisBankBtn" style="padding:5px 12px;font-size:12px">✏ Edit Info</button>`
-      : `<div class="muted">Ledger <b>${esc(curB || '—')}</b> has no Bank Profile mapped yet.</div><button type="button" class="btn" id="editThisBankBtn" style="padding:5px 12px;font-size:12px">+ Assign Bank Profile</button>`;
+      ? `<div><b>${esc(prof.bankName || curB)}</b> . A/C: <code>${esc(prof.acNo || '-')}</code> . Branch: ${esc(prof.branch || '-')} . Concern: <span class="chip">${esc(prof.concern || 'UNASSIGNED')}</span></div><button type="button" class="btn ghost" id="editThisBankBtn" style="padding:5px 12px;font-size:12px"> Edit Info</button>`
+      : `<div class="muted">Ledger <b>${esc(curB || '-')}</b> has no Bank Profile mapped yet.</div><button type="button" class="btn" id="editThisBankBtn" style="padding:5px 12px;font-size:12px">+ Assign Bank Profile</button>`;
     if ($('editThisBankBtn') && curB) $('editThisBankBtn').onclick = () => openBankProfileModal(prof || { ledger: curB });
 
     let dr = 0, cr = 0;
@@ -2192,8 +2236,8 @@
       <div class="row" style="justify-content:space-between;margin-top:10px">
         <span class="muted">Page ${state.bankTxPage} of ${pages}</span>
         <div class="row" style="gap:6px">
-          <button type="button" class="btn ghost" id="btxPrev" ${state.bankTxPage <= 1 ? 'disabled' : ''}>← Prev</button>
-          <button type="button" class="btn ghost" id="btxNext" ${state.bankTxPage >= pages ? 'disabled' : ''}>Next →</button>
+          <button type="button" class="btn ghost" id="btxPrev" ${state.bankTxPage <= 1 ? 'disabled' : ''}><- Prev</button>
+          <button type="button" class="btn ghost" id="btxNext" ${state.bankTxPage >= pages ? 'disabled' : ''}>Next -></button>
         </div>
       </div>` : '';
 
@@ -2241,13 +2285,13 @@
         <thead><tr><th>Ledger Name</th><th>Bank Name</th><th>A/C Number</th><th>Branch</th><th>Concern</th><th>Actions</th></tr></thead>
         <tbody>${filtered.map((b) => `<tr>
           <td><b>${esc(b.ledger)}</b></td>
-          <td>${esc(b.bankName || '—')}</td>
-          <td><code>${esc(b.acNo || '—')}</code></td>
-          <td>${esc(b.branch || '—')}</td>
+          <td>${esc(b.bankName || '-')}</td>
+          <td><code>${esc(b.acNo || '-')}</code></td>
+          <td>${esc(b.branch || '-')}</td>
           <td><span class="tag ${b.concern ? 'bank' : 'unknown'}">${esc(b.concern || 'UNASSIGNED')}</span></td>
           <td>
-            <button type="button" class="btn ghost" data-edit-bp="${esc(b.ledger)}" style="padding:4px 10px;font-size:12px">✏ Edit</button>
-            <button type="button" class="del" data-del-acc="${esc(norm(b.ledger))}" title="Delete account">✕</button>
+            <button type="button" class="btn ghost" data-edit-bp="${esc(b.ledger)}" style="padding:4px 10px;font-size:12px"> Edit</button>
+            <button type="button" class="del" data-del-acc="${esc(norm(b.ledger))}" title="Delete account">x</button>
           </td>
         </tr>`).join('')}</tbody>
       </table></div>
@@ -2308,11 +2352,11 @@
   function openBankIdentifyModal() {
     const unid = Array.from(new Set(state.entries.map((r) => norm(r.ledger)).filter((l) => l && !getBankProfile(l))));
     if (!unid.length) {
-      openModal('🏦 Bank Identify', '<p class="pos">All imported bank ledgers are already identified and mapped!</p>');
+      openModal('Bank Identify', '<p class="pos">All imported bank ledgers are already identified and mapped!</p>');
       return;
     }
     const concerns = getUniqueConcerns();
-    openModal(`🏦 Identify Unmapped Banks (${unid.length})`, `
+    openModal(`Identify Unmapped Banks (${unid.length})`, `
       <p class="muted">Assign Concern &amp; Bank Name to unidentified ledgers:</p>
       <div style="max-height:52vh;overflow:auto">
         ${unid.map((l, idx) => `
@@ -2527,7 +2571,7 @@
         <tbody>${list.map((r, i) => `<tr>
           <td>${esc(r.date)}</td><td class="wrap">${esc(r.desc)}</td>
           <td class="num">${r.dr ? fmt(r.dr) : ''}</td><td class="num pos">${r.cr ? fmt(r.cr) : ''}</td>
-          <td><button type="button" class="btn ghost" data-log-corr="${i}" style="padding:4px 9px;font-size:11px">✔ Log Note</button></td>
+          <td><button type="button" class="btn ghost" data-log-corr="${i}" style="padding:4px 9px;font-size:11px">Log Note</button></td>
         </tr>`).join('')}</tbody>
       </table></div>` : '<div class="muted">Zero discrepancies in this tab!</div>';
 
@@ -2567,7 +2611,7 @@
     $('rpFrom').value = state.periodFrom;
     $('rpTo').value = state.periodTo;
     $('rpPeriodNote').textContent = (state.periodFrom || state.periodTo)
-      ? `Period: ${state.periodFrom || 'Start'} → ${state.periodTo || 'Present'}`
+      ? `Period: ${state.periodFrom || 'Start'} -> ${state.periodTo || 'Present'}`
       : 'Period: All Dates';
 
     const q = norm($('rpBankSearch').value);
@@ -2627,9 +2671,7 @@
       const tcs = xc.concernsOf(tgtBank).filter((c) => c && c !== 'Unassigned');
       if (tcs.length) return tcs.join(', ');
     }
-    // Particulars theke sister concern-er naam: "TO NBL-CD-1778870" -> "NBL-CD-1778870"
-    const fromPart = String(r.part || '').trim().replace(/^(TRANSFER\s+)?(TO|FROM|BY)\s+/i, '').trim();
-    return fromPart || String(r.sis || '').trim() || 'Unidentified Concern';
+    return String(r.part || '').trim() || String(r.sis || '').trim() || 'Unidentified Concern';
   }
 
   function findTargetConcern(r, xc) {
@@ -2655,14 +2697,10 @@
       const prof = getBankProfile(key) || {};
       const bankRows = rows
         .filter((r) => norm(r.ledger) === key && amtOf(r) > 0)
-        .map((r) => {
-          // Sister Conc Bank Name / Party Name: exactly the values from the raw data (imported Sister / Party columns).
-          // Nothing is derived from Particulars; blank stays blank.
-          return {
-            date: r.date, ledger: r.ledger, ref: r.ref, part: r.part, grp: r.grp, narr: r.narr,
-            amt: amtOf(r), head: headOf(r, amode), sis: r.sis || '', party: r.party || ''
-          };
-        });
+        .map((r) => ({
+          date: r.date, ledger: r.ledger, ref: r.ref, part: r.part, grp: r.grp, narr: r.narr,
+          amt: amtOf(r), head: headOf(r, amode), sis: r.sis || '', party: r.party || ''
+        }));
       return {
         ledger: nameOf(key),
         fullName: prof.bankName || '',
@@ -2686,12 +2724,24 @@
       if (!amt) return;
       const hd = String(headOf(r, amode) || '').toUpperCase();
       if (hd.indexOf('SISTER') >= 0) {
-        // every sister-concern row of the selected banks (raw Group = sister balance), matched or not
-        sisPairs.push({ target: sisTargetOf(r, xc), source: nameOf(src), amt });
+        // sister pairs cross-check theke aase (niche)
       } else if (hd.indexOf('INTERBANK') >= 0) {
         const tgt = xc.findCounterpartyBank(r) || String(r.part || '').trim() || 'Unidentified Bank';
         ibPairs.push({ source: nameOf(src), target: nameOf(norm(tgt)), amt });
       }
+    });
+
+    // Sister concern transfer (as per guideline): take raw rows of the selected banks whose
+    // Group is "SISTER CONCERN BALANCE". Particulars = sister concern name (column header),
+    // Debit (or Credit in credit mode) = amount under that bank row.
+    rows.forEach((r) => {
+      const src = norm(r.ledger);
+      if (!selKeys.includes(src)) return;
+      const amt = amtOf(r);
+      if (!amt) return;
+      if (String(r.grp || "").trim().toUpperCase() !== "SISTER CONCERN BALANCE") return;
+      const target = String(r.part || "").trim() || "Unidentified Concern";
+      sisPairs.push({ target, source: nameOf(src), amt });
     });
 
     const periodText = (period.from || period.to)
@@ -2784,8 +2834,8 @@
     const modeTxt = state.amode === 'credit' ? 'CREDIT (DEPOSIT)' : 'DEBIT (OUTFLOW)';
     $('sumExecBanner').innerHTML = `
       <div>
-        <h3 class="exec-rep-title">EXECUTIVE BANK POSTING MATRIX — ${modeTxt}</h3>
-        <div class="exec-rep-sub">${esc((state.orgs[0] && state.orgs[0].name) || 'NABIL GROUP')} · ${from || 'ALL'} to ${to || 'PRESENT'}</div>
+        <h3 class="exec-rep-title">EXECUTIVE BANK POSTING MATRIX - ${modeTxt}</h3>
+        <div class="exec-rep-sub">${esc((state.orgs[0] && state.orgs[0].name) || 'NABIL GROUP')} . ${from || 'ALL'} to ${to || 'PRESENT'}</div>
       </div>
       <div class="exec-rep-pills">
         <span class="exec-rep-pill">${activeBanks.length} Banks</span>
@@ -2831,7 +2881,7 @@
           <td class="col-head">${labelOf(k)}</td>
           ${cols.map((h) => {
             const v = cells.get(`${k}\u0001${h}`) || 0;
-            if (!(v > 0)) return '<td class="num-zero">—</td>';
+            if (!(v > 0)) return '<td class="num-zero">-</td>';
             return drill
               ? `<td class="num-cell clickable" data-drill-h="${esc(h)}" data-drill-b="${esc(k)}">${fmt(v)}</td>`
               : `<td class="num-cell">${fmt(v)}</td>`;
@@ -2839,7 +2889,7 @@
           <td class="col-tot">${fmt(rowTot.get(k))}</td>
         </tr>`).join('')}</tbody>
         <tfoot><tr>
-          <td class="col-sl">∑</td><td class="col-head">GRAND TOTAL</td>
+          <td class="col-sl">-</td><td class="col-head">GRAND TOTAL</td>
           ${cols.map((h) => `<td>${fmt(colTot.get(h) || 0)}</td>`).join('')}
           <td class="col-tot">${fmt(grand)}</td>
         </tr></tfoot>
@@ -2867,7 +2917,7 @@
       cell.onclick = () => {
         const h = cell.dataset.drillH, b = cell.dataset.drillB;
         const sub = rows.filter((r) => norm(r.ledger) === b && (headOf(r)) === h && rowAmount(r) > 0);
-        openModal(`${h} — ${b} (${sub.length})`, `
+        openModal(`${h} - ${b} (${sub.length})`, `
           <div class="tablewrap"><table>
             <thead><tr><th>Date</th><th>Ref</th><th>Particulars</th><th class="num">Amount</th><th>Narration</th></tr></thead>
             <tbody>${sub.slice(0, 250).map((r) => `<tr><td>${esc(r.date)}</td><td>${esc(r.ref)}</td><td class="wrap">${esc(r.part)}</td><td class="num">${fmt(rowAmount(r))}</td><td class="wrap">${esc(r.narr)}</td></tr>`).join('')}</tbody>
@@ -2902,7 +2952,7 @@
   }
 
   function openReportWizardModal() {
-    openModal('🌐 Period & Date Wizard', `
+    openModal('Period & Date Wizard', `
       <div class="grid">
         <label>From Date<input type="date" id="pwFrom" value="${esc(state.periodFrom)}"></label>
         <label>To Date<input type="date" id="pwTo" value="${esc(state.periodTo)}"></label>
@@ -2954,9 +3004,9 @@
             <b>${esc(h.name)}</b> <span class="muted">(${badge})</span>
             ${editable
               ? `<input data-hkw="${esc(h.id)}" value="${esc((h.keywords || []).join(', '))}" placeholder="Keywords comma separated..." style="margin-top:6px;font-size:12px;padding:7px 10px">`
-              : '<div class="muted" style="font-size:11.5px;margin-top:4px">Built-in rule / fallback — keyword lagbe na</div>'}
+              : '<div class="muted" style="font-size:11.5px;margin-top:4px">Built-in rule / fallback - keyword lagbe na</div>'}
           </div>
-          ${(isFallback(h) || isBuiltIn(h)) ? '' : `<button type="button" class="del" data-hdel="${esc(h.id)}">✕</button>`}
+          ${(isFallback(h) || isBuiltIn(h)) ? '' : `<button type="button" class="del" data-hdel="${esc(h.id)}">x</button>`}
         </div>`;
       }).join('');
       $$('[data-hdel]', box).forEach((b) => {
@@ -2964,7 +3014,7 @@
       });
     };
 
-    openModal(`⚙ Edit / Add Posting Heads & Rules — ${modeNow === 'credit' ? 'Credit' : 'Debit'}`, `
+    openModal(`Edit / Add Posting Heads & Rules - ${modeNow === 'credit' ? 'Credit' : 'Debit'}`, `
       <div class="row" style="margin-bottom:12px">
         <input id="hmNewName" placeholder="New Head Name (e.g. DIRECTOR LOAN)" style="flex:1">
         <input id="hmNewKw" placeholder="Keywords (comma separated)" style="flex:1">
@@ -3003,11 +3053,11 @@
     const lock = lockedConcern();
     if (lock) { toast(`Your login is locked to ${lock}. Log out to choose another concern.`, true); return; }
     const concerns = ['ALL', ...getUniqueConcerns()];
-    openModal('🏢 Select Active Concern', `
+    openModal('Select Active Concern', `
       <div class="picks">
         ${concerns.map((c) => `
           <button type="button" class="pick" data-pick-c="${esc(c)}" style="text-align:left">
-            <span>${c === state.activeConcern ? '✅' : '🏢'}</span>
+            <span>${c === state.activeConcern ? '(active)' : ''}</span>
             <b>${esc(c === 'ALL' ? 'ALL CONCERNS (CONSOLIDATED)' : c)}</b>
             <span class="muted">Select</span>
           </button>
@@ -3086,20 +3136,20 @@
       </div>
       <div class="row" style="margin-bottom:14px">
         <label class="checkpill"><input type="checkbox" id="gdAuto" ${state.cloudCfg.autoSync ? 'checked' : ''}> Auto-Sync to Drive</label>
-        <button type="button" class="btn" id="gdPushBtn">☁ Sync Now (send + receive)</button>
+        <button type="button" class="btn" id="gdPushBtn">Sync Now (send + receive)</button>
       </div>
       <div id="syncStatusBox" style="margin:0 0 14px;max-width:560px">
         <div id="syncStatusText" class="muted" style="font-size:13px;margin-bottom:6px">Idle</div>
         <div style="height:8px;border-radius:6px;background:rgba(0,0,0,.08);overflow:hidden"><div id="syncStatusBar" style="height:100%;width:0%;background:#2563eb;transition:width .3s"></div></div>
       </div>
       <div class="row" style="margin-bottom:14px">
-        <button type="button" class="btn ghost" id="bkExportJson">💾 JSON Backup</button>
-        <button type="button" class="btn ghost" id="bkExportCsv">📄 CSV Backup</button>
-        <button type="button" class="btn ghost" id="bkExportXlsx">📗 Excel Backup</button>
-        <button type="button" class="btn ghost" id="bkExportSetup">⚙ Setup Only (CSV)</button>
-        <label class="btn filebtn">📂 Restore Backup (.json / .csv / .xlsx)<input type="file" id="bkImportFile" accept=".json,.csv,.xlsx,.xls"></label>
+        <button type="button" class="btn ghost" id="bkExportJson">JSON Backup</button>
+        <button type="button" class="btn ghost" id="bkExportCsv">CSV Backup</button>
+        <button type="button" class="btn ghost" id="bkExportXlsx">Excel Backup</button>
+        <button type="button" class="btn ghost" id="bkExportSetup">Setup Only (CSV)</button>
+        <label class="btn filebtn">Restore Backup (.json / .csv / .xlsx)<input type="file" id="bkImportFile" accept=".json,.csv,.xlsx,.xls"></label>
       </div>
-      <div class="muted" style="font-size:12px">Any one file restores everything: entries, bank setup, concern setup and posting heads. “Setup Only” is a small file with just banks, concerns and heads.</div>`;
+      <div class="muted" style="font-size:12px">Any one file restores everything: entries, bank setup, concern setup and posting heads. "Setup Only" is a small file with just banks, concerns and heads.</div>`;
   }
 
   function wireSettingsBackup() {
@@ -3120,7 +3170,7 @@
       }
       const res = await syncNow({});
       const ok = !!(res && res.ok);
-      toast(ok ? 'Synced with server' + (res.pushed ? ` · ${res.pushed.toLocaleString()} change(s) sent` : '') : 'Sync note: ' + ((res && (res.error || (res.offline ? 'Offline' : 'pending'))) || 'pending'), !ok);
+      toast(ok ? 'Synced with server' + (res.pushed ? ` . ${res.pushed.toLocaleString()} change(s) sent` : '') : 'Sync note: ' + ((res && (res.error || (res.offline ? 'Offline' : 'pending'))) || 'pending'), !ok);
     };
 
     $('bkExportJson').onclick = () => exportBackup('json');
@@ -3146,7 +3196,7 @@
           </div>`).join('')}
       </div>
       <div class="row" style="margin-top:14px">
-        <label class="btn ghost filebtn">🖼 Custom Wallpaper<input type="file" id="setBgFile" accept="image/*"></label>
+        <label class="btn ghost filebtn">Custom Wallpaper<input type="file" id="setBgFile" accept="image/*"></label>
         ${state.settings.bgDataUrl ? '<button type="button" class="btn danger" id="clrBgBtn">Remove Wallpaper</button>' : ''}
       </div>`;
   }
@@ -3192,7 +3242,7 @@
     const list = settingsConcernNames();
     const sel = selected || [];
     return list.map((c) => `<label class="checkpill" style="margin-right:6px"><input type="checkbox" data-cc="${esc(prefix)}" value="${esc(c)}" ${sel.includes(c) ? 'checked' : ''}> ${esc(c)}</label>`).join('')
-      || '<span class="muted">Ekhono kono concern nei — Concern Settings-e add korun</span>';
+      || '<span class="muted">Ekhono kono concern nei - Concern Settings-e add korun</span>';
   }
   function settingsUsersHtml() {
     if (!isAdminUser()) return '<div class="muted">Only admin can manage users.</div>';
@@ -3202,9 +3252,9 @@
       <h4 style="margin:0 0 6px">Organization Add</h4>
       <div class="row" style="margin-bottom:14px"><input id="orgNewName" placeholder="Organization name" style="max-width:280px"><button type="button" class="btn" id="orgAddBtn">+ Organization Add</button></div>
       <h4 style="margin:0 0 6px">Pending approval</h4>
-      <div id="usrPending" class="muted">Loading…</div>
+      <div id="usrPending" class="muted">Loading...</div>
       <h4 style="margin:14px 0 6px">Active users</h4>
-      <div id="usrActive" class="muted">Loading…</div>`;
+      <div id="usrActive" class="muted">Loading...</div>`;
   }
 
   async function wireSettingsUsers() {
@@ -3232,22 +3282,22 @@
       const cc = (prefix) => Array.from(document.querySelectorAll(`[data-cc="${prefix}"]:checked`)).map((x) => x.value);
       pBox.innerHTML = (p.users || []).map((u) => `
         <div class="user-row" style="flex-wrap:wrap">
-          <div><b>${esc(u.userId)}</b> · ${esc(u.name)} <span class="muted">· ${esc(u.designation || '')} · emp ${esc(u.employeeId || '')} · ${esc(u.contact || '')} · ${esc(u.email || '')} · joined ${esc(u.joinDate || '')}</span></div>
+          <div><b>${esc(u.userId)}</b> . ${esc(u.name)} <span class="muted">. ${esc(u.designation || '')} . emp ${esc(u.employeeId || '')} . ${esc(u.contact || '')} . ${esc(u.email || '')} . joined ${esc(u.joinDate || '')}</span></div>
           <div class="row" style="margin-top:6px;flex-wrap:wrap">
             <select data-role="${esc(u.id)}">${roleOptions('VIEWER')}</select>
             ${concernCheckboxes(u.id, [])}
-            <button type="button" class="btn" data-approve="${esc(u.id)}">✔ Approve</button>
-            <button type="button" class="btn ghost" data-reject="${esc(u.id)}">✕ Reject</button>
+            <button type="button" class="btn" data-approve="${esc(u.id)}">Approve</button>
+            <button type="button" class="btn ghost" data-reject="${esc(u.id)}">x Reject</button>
           </div>
         </div>`).join('') || '<span class="muted">Kono pending registration nei.</span>';
       aBox.innerHTML = (l.users || []).filter((u) => u.status === 'approved').map((u) => `
         <div class="user-row" style="flex-wrap:wrap">
-          <div><b>${esc(u.userId)}</b> (${esc(u.role)}) · <span class="muted">${esc(u.name)}</span></div>
+          <div><b>${esc(u.userId)}</b> (${esc(u.role)}) . <span class="muted">${esc(u.name)}</span></div>
           <div class="row" style="margin-top:6px;flex-wrap:wrap">
             <select data-role="${esc(u.id)}">${roleOptions(u.role)}</select>
             ${u.role === 'ADMIN' ? '<span class="muted">Admin: all concerns</span>' : concernCheckboxes(u.id, u.concerns || [])}
             <button type="button" class="btn ghost" data-save="${esc(u.id)}">Save</button>
-            ${state.currentUser && u.id === state.currentUser.id ? '<span class="chip">YOU</span>' : `<button type="button" class="del" data-remove="${esc(u.id)}" data-name="${esc(u.userId)}">✕ Remove</button>`}
+            ${state.currentUser && u.id === state.currentUser.id ? '<span class="chip">YOU</span>' : `<button type="button" class="del" data-remove="${esc(u.id)}" data-name="${esc(u.userId)}">x Remove</button>`}
           </div>
         </div>`).join('') || '<span class="muted">No users.</span>';
 
@@ -3255,7 +3305,7 @@
         b.onclick = () => {
           const id = b.dataset.approve;
           const role = pBox.querySelector(`[data-role="${id}"]`).value;
-          userAct(() => remote('approveUser', { id, role, concerns: cc(id) }), 'Approved — email pathano hoyeche');
+          userAct(() => remote('approveUser', { id, role, concerns: cc(id) }), 'Approved - email pathano hoyeche');
         };
       });
       pBox.querySelectorAll('[data-reject]').forEach((b) => {
@@ -3300,10 +3350,10 @@
       return `
         <div class="user-row">
           <input id="cn_${i}" value="${esc(c)}" style="max-width:260px">
-          <button type="button" class="chip" data-cn-open="${i}" title="Show bank accounts" style="cursor:pointer;border:0">${cnt} bank${cnt === 1 ? '' : 's'} ›</button>
+          <button type="button" class="chip" data-cn-open="${i}" title="Show bank accounts" style="cursor:pointer;border:0">${cnt} bank${cnt === 1 ? '' : 's'} &gt;</button>
           <span class="grow"></span>
           <button type="button" class="btn ghost" data-cn-save="${i}">Save</button>
-          <button type="button" class="del" data-cn-del="${i}">✕</button>
+          <button type="button" class="del" data-cn-del="${i}">x</button>
         </div>`;
     }).join('');
     return `
@@ -3380,7 +3430,7 @@
       const on = ddBank === key;
       return `<tr data-dd-bank="${esc(key)}" style="cursor:pointer;${on ? 'background:rgba(37,99,235,.14)' : ''}">
         <td><b>${esc(key)}</b></td><td>${esc(b.bankName || '')}</td><td>${esc(b.acNo || '')}</td>
-        <td>${esc(norm(b.concern) || '—')}</td><td style="text-align:right">${rs.length}</td>
+        <td>${esc(norm(b.concern) || '-')}</td><td style="text-align:right">${rs.length}</td>
         <td style="text-align:right">${fmt(dr)}</td><td style="text-align:right">${fmt(cr)}</td></tr>`;
     }).join('');
 
@@ -3390,7 +3440,7 @@
       const heads = presentHeadsOf(ddBank);
       detail = `
         <div class="user-row" style="margin-top:12px"><div>
-          <b>${esc(b.ledger || ddBank)}</b> · ${esc(b.bankName || '—')} · A/C: <code>${esc(b.acNo || '—')}</code> · Concern: <span class="chip">${esc(norm(b.concern) || 'UNASSIGNED')}</span>
+          <b>${esc(b.ledger || ddBank)}</b> . ${esc(b.bankName || '-')} . A/C: <code>${esc(b.acNo || '-')}</code> . Concern: <span class="chip">${esc(norm(b.concern) || 'UNASSIGNED')}</span>
         </div></div>
         <div class="row" style="margin:12px 0 8px;gap:8px;flex-wrap:wrap">
           <button type="button" class="btn" data-dd-head="ALL">All heads (${bankRowsOf(ddBank).length})</button>
@@ -3404,7 +3454,7 @@
 
     return `
       <h3 style="margin:0 0 6px">Data Delete</h3>
-      <p class="muted" style="margin:0 0 12px">Bank select korun → head filter → entry edit ba delete. Ei kaj admin-er jonno.</p>
+      <p class="muted" style="margin:0 0 12px">Bank select korun -> head filter -> entry edit ba delete. Ei kaj admin-er jonno.</p>
       <div style="overflow:auto"><table>
         <thead><tr><th>Ledger</th><th>Bank</th><th>A/C</th><th>Concern</th><th style="text-align:right">Entries</th><th style="text-align:right">Debit</th><th style="text-align:right">Credit</th></tr></thead>
         <tbody>${list || '<tr><td colspan="7" class="muted">No banks.</td></tr>'}</tbody>
@@ -3427,7 +3477,7 @@
     const rowsFor = (h) => bankRowsOf(bankKey).filter((r) => h === 'ALL' || headOf(r, amode) === h)
       .sort((x, y) => (x.date || '') < (y.date || '') ? -1 : 1);
 
-    openModal(`🗑 ${esc(b ? b.ledger : bankKey)} — Head Filter`, `
+    openModal(`${esc(b ? b.ledger : bankKey)} - Head Filter`, `
       <div class="row" style="justify-content:space-between;margin-bottom:10px;gap:8px;flex-wrap:wrap">
         <label style="min-width:260px">Head filter<select id="ddHeadSel">
           <option value="ALL">All heads</option>
@@ -3445,15 +3495,15 @@
       colCtx.dd.pre = rowsAll;
       const rows = applyColFilter(rowsAll, colCtx.dd, DD_COLS);
       const total = rows.reduce((a, r) => a + rowAmount(r, amode), 0);
-      $('ddCount').textContent = `${rows.length} entr${rows.length === 1 ? 'y' : 'ies'} · ${fmt(total)}`;
+      $('ddCount').textContent = `${rows.length} entr${rows.length === 1 ? 'y' : 'ies'} . ${fmt(total)}`;
       $('ddDelAll').disabled = !rows.length || !canEdit();
       $('ddTable').innerHTML = rows.length ? `<table><thead><tr>
           ${theadHtml(colCtx.dd, DD_COLS).replace('<tr>', '').replace('</tr>', '')}<th></th>
         </tr></thead><tbody>${rows.map((r) => `<tr>
           <td>${esc(r.date)}</td><td>${esc(r.ref)}</td><td>${esc(r.part)}</td><td>${esc(r.narr)}</td>
           <td>${esc(headOf(r, amode))}</td><td style="text-align:right">${fmt(rowAmount(r, amode))}</td>
-          <td style="white-space:nowrap"><button type="button" class="btn ghost" data-dd-edit="${esc(r.id)}" style="padding:3px 8px;font-size:11px">✏ Edit</button>
-          <button type="button" class="del" data-dd-del="${esc(r.id)}">✕</button></td></tr>`).join('')}</tbody></table>`
+          <td style="white-space:nowrap"><button type="button" class="btn ghost" data-dd-edit="${esc(r.id)}" style="padding:3px 8px;font-size:11px"> Edit</button>
+          <button type="button" class="del" data-dd-del="${esc(r.id)}">x</button></td></tr>`).join('')}</tbody></table>`
         : '<div class="muted">No entries for this head.</div>';
 
       $$('[data-dd-edit]', $('ddTable')).forEach((btn) => { btn.onclick = () => openEditEntryModal(btn.dataset.ddEdit); });
@@ -3506,7 +3556,7 @@
       <div class="kpi"><span class="muted">Groups</span><b>${groups.length}</b></div>`;
 
     $('cuTable').innerHTML = groups.length ? `<div style="overflow:auto"><table>
-        <thead><tr><th>#</th><th>Group</th><th style="text-align:right">Entries</th><th style="text-align:right">Debit</th><th style="text-align:right">Credit</th><th style="text-align:right">Net (Cr − Dr)</th></tr></thead>
+        <thead><tr><th>#</th><th>Group</th><th style="text-align:right">Entries</th><th style="text-align:right">Debit</th><th style="text-align:right">Credit</th><th style="text-align:right">Net (Cr - Dr)</th></tr></thead>
         <tbody>${groups.map((g, i) => `<tr><td>${i + 1}</td><td><b>${esc(g.key)}</b></td><td style="text-align:right">${g.n}</td>
           <td style="text-align:right">${fmt(g.dr)}</td><td style="text-align:right">${fmt(g.cr)}</td><td style="text-align:right">${fmt(g.cr - g.dr)}</td></tr>`).join('')}</tbody>
         <tfoot><tr><td></td><td><b>Total</b></td><td style="text-align:right"><b>${T.n}</b></td>
@@ -3517,8 +3567,8 @@
   function customGroups(rows, amode) {
     const keyOf = (r) => {
       if (cu.group === 'concern') return getRowConcern(r);
-      if (cu.group === 'head') return headOf(r, amode) || '—';
-      if (cu.group === 'bank_head') return `${norm(r.ledger)} · ${headOf(r, amode) || '—'}`;
+      if (cu.group === 'head') return headOf(r, amode) || '-';
+      if (cu.group === 'bank_head') return `${norm(r.ledger)} . ${headOf(r, amode) || '-'}`;
       return norm(r.ledger);
     };
     const m = new Map();
@@ -3562,7 +3612,7 @@
       const max = Math.max(...list.map((o) => o.dr + o.cr), 1);
       return list.slice(0, 12).map((o) => `
         <div style="margin:9px 0">
-          <div class="row" style="justify-content:space-between;font-size:12.5px;gap:8px"><b>${esc(o.key)}</b><span class="muted">${fmt(o.dr)} Dr · ${fmt(o.cr)} Cr</span></div>
+          <div class="row" style="justify-content:space-between;font-size:12.5px;gap:8px"><b>${esc(o.key)}</b><span class="muted">${fmt(o.dr)} Dr . ${fmt(o.cr)} Cr</span></div>
           <div style="height:8px;border-radius:99px;background:rgba(148,163,184,.25);overflow:hidden;display:flex">
             <div style="width:${(o.dr / max * 100).toFixed(2)}%;background:#ef4444"></div>
             <div style="width:${(o.cr / max * 100).toFixed(2)}%;background:#10b981"></div>
@@ -3595,7 +3645,7 @@
         + `<text x="${(x + bw / 2).toFixed(1)}" y="${H - 8}" font-size="11" text-anchor="middle" fill="currentColor">${k.slice(5)}/${k.slice(2, 4)}</text>`;
     }).join('');
     $('dashTrend').innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${bars}</svg>
-      <div class="muted" style="font-size:12px"><span style="color:#ef4444">■</span> Debit &nbsp; <span style="color:#10b981">■</span> Credit</div>`;
+      <div class="muted" style="font-size:12px"><span style="color:#ef4444">&#9679;</span> Debit &nbsp; <span style="color:#10b981">&#9679;</span> Credit</div>`;
   }
 
   /* ================= RECONCILIATION MODES ================= */
@@ -3629,11 +3679,13 @@
   function saveSpecialRule() {
     if (!canEdit()) return toast('Read-only permission.', true);
     const d = spDraft;
+    if (!d.concern) return toast('Concern Name select korun.', true);
+    if (!d.bank) return toast('Bank Name select korun.', true);
     if (!d.group) return toast('Group Name select korun.', true);
     if (!d.head) return toast('Which Head select korun.', true);
     const rule = {
       id: 'SR' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
-      side: d.side, group: d.group, parts: [...d.parts],
+      side: d.side, concern: d.concern, bank: d.bank, group: d.group, parts: [...d.parts],
       sis: d.sis || 'ALL', party: d.party || 'ALL', head: d.head
     };
     state.specialRules = [...(state.specialRules || []), rule];
@@ -3652,6 +3704,9 @@
     const groups = uniqVals(state.entries.map((r) => r.grp));
     const parts = d.group ? uniqVals(state.entries.filter((r) => norm(r.grp) === norm(d.group)).map((r) => r.part)) : [];
     const sisList = uniqVals(state.entries.map((r) => r.sis));
+    const concList = uniqVals(state.concerns.filter((c) => norm(c) && norm(c) !== 'UNASSIGNED'));
+    const bankList = d.concern ? uniqVals(state.entries.filter((r) => getRowConcern(r) === norm(d.concern)).map((r) => r.ledger)) : [];
+    const pick = (list, cur, lbl) => `<option value="">- Select ${lbl} -</option>` + list.map((v) => `<option value="${esc(v)}" ${norm(v) === norm(cur) ? 'selected' : ''}>${esc(v)}</option>`).join('');
     const partyList = uniqVals(state.entries.map((r) => r.party));
     const opts = (list, cur, allLbl) => `<option value="ALL" ${cur === 'ALL' ? 'selected' : ''}>${esc(allLbl)}</option>`
       + list.map((v) => `<option value="${esc(v)}" ${cur !== 'ALL' && norm(cur) === norm(v) ? 'selected' : ''}>${esc(v)}</option>`).join('');
@@ -3659,13 +3714,15 @@
     host.innerHTML = `
       <div class="card" style="margin-bottom:12px">
         <h3 style="margin:0 0 4px">Special Rule Setup</h3>
-        <p class="muted" style="margin:0 0 12px">Group Name select korun, tarpor oi group-er Particulars. Sister Bank ar Party "All" ba nirdishto naam. Ei rule default rule-er age apply hobe.</p>
+        <p class="muted" style="margin:0 0 12px">Concern Name ar Bank Name select korun. Ei rule shudhu oi concern-er oi bank-er entry-te apply hobe. Tarpor Group Name, Particulars, Sister Bank ar Party select korun. Ei rule default rule-er age apply hobe.</p>
         <div class="grid">
           <label>Posting Side<select id="spSide"><option value="debit" ${d.side === 'debit' ? 'selected' : ''}>Debit (Payment)</option><option value="credit" ${d.side === 'credit' ? 'selected' : ''}>Credit (Deposit)</option></select></label>
-          <label>Group Name<select id="spGroup"><option value="">— Select group —</option>${groups.map((g) => `<option value="${esc(g)}" ${norm(g) === norm(d.group) ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></label>
+          <label>Concern Name<select id="spConc">${pick(concList, d.concern, 'concern')}</select></label>
+          <label>Bank Name<select id="spBank">${pick(bankList, d.bank, 'bank')}</select></label>
+          <label>Group Name<select id="spGroup"><option value="">- Select group -</option>${groups.map((g) => `<option value="${esc(g)}" ${norm(g) === norm(d.group) ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></label>
           <label>Sister Concern Bank Name<select id="spSis">${opts(sisList, d.sis, 'All')}</select></label>
           <label>Party Name<select id="spParty">${opts(partyList, d.party, 'All')}</select></label>
-          <label>Which Head<select id="spHead"><option value="">— Select head —</option>${sideHeads.map((h) => `<option value="${esc(h)}" ${h === d.head ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select></label>
+          <label>Which Head<select id="spHead"><option value="">- Select head -</option>${sideHeads.map((h) => `<option value="${esc(h)}" ${h === d.head ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select></label>
         </div>
         <div style="margin-top:12px"><b>Particulars</b> <span class="muted">(kichu select na korle "All" dhora hobe)</span>
           <div id="spParts" style="max-height:200px;overflow:auto;margin-top:6px;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:4px 12px">
@@ -3676,12 +3733,14 @@
       </div>
       <div class="card">
         <h3 style="margin:0 0 10px">Saved Special Rules (${rules.length})</h3>
-        ${rules.length ? `<div style="overflow:auto"><table><thead><tr><th>#</th><th>Side</th><th>Group Name</th><th>Particulars</th><th>Sister Bank</th><th>Party</th><th>Which Head</th><th style="text-align:right">Matched Entries</th><th>Action</th></tr></thead><tbody>
-          ${rules.map((sr, i) => `<tr><td>${i + 1}</td><td>${esc(sr.side)}</td><td>${esc(sr.group)}</td><td>${esc(sr.parts && sr.parts.length ? sr.parts.join(', ') : 'All')}</td><td>${esc(sr.sis || 'All')}</td><td>${esc(sr.party || 'All')}</td><td>${esc(sr.head)}</td><td style="text-align:right">${countSpecialMatches(sr).toLocaleString()}</td><td><button type="button" class="btn danger" data-sp-del="${esc(sr.id)}">Delete</button></td></tr>`).join('')}
+        ${rules.length ? `<div style="overflow:auto"><table><thead><tr><th>#</th><th>Side</th><th>Concern</th><th>Bank</th><th>Group Name</th><th>Particulars</th><th>Sister Bank</th><th>Party</th><th>Which Head</th><th style="text-align:right">Matched Entries</th><th>Action</th></tr></thead><tbody>
+          ${rules.map((sr, i) => `<tr><td>${i + 1}</td><td>${esc(sr.side)}</td><td>${esc(sr.concern || 'All')}</td><td>${esc(sr.bank || 'All')}</td><td>${esc(sr.group)}</td><td>${esc(sr.parts && sr.parts.length ? sr.parts.join(', ') : 'All')}</td><td>${esc(sr.sis || 'All')}</td><td>${esc(sr.party || 'All')}</td><td>${esc(sr.head)}</td><td style="text-align:right">${countSpecialMatches(sr).toLocaleString()}</td><td><button type="button" class="btn danger" data-sp-del="${esc(sr.id)}">Delete</button></td></tr>`).join('')}
         </tbody></table></div>` : '<p class="muted">Ekhono kono special rule nei.</p>'}
       </div>`;
 
     $('spSide').onchange = (e) => { d.side = e.target.value; d.head = ''; renderReconRules(); };
+    $('spConc').onchange = (e) => { d.concern = e.target.value; d.bank = ''; renderReconRules(); };
+    $('spBank').onchange = (e) => { d.bank = e.target.value; };
     $('spGroup').onchange = (e) => { d.group = e.target.value; d.parts = []; renderReconRules(); };
     $('spSis').onchange = (e) => { d.sis = e.target.value; };
     $('spParty').onchange = (e) => { d.party = e.target.value; };
@@ -3710,7 +3769,7 @@
     const matched = res.filter((x) => x.matched);
     const matchedAmt = matched.reduce((a, x) => a + (x.amount || 0), 0);
     const typeLbl = (t) => (t === 'sister' ? 'Sister Concern' : 'Interbank');
-    const dash = (v) => esc(v || '—');
+    const dash = (v) => esc(v || '-');
     $('rcModeXfer').innerHTML = `
       <div class="card">
         <h3 style="margin:0 0 6px">Concern-to-Concern Transfer</h3>
@@ -3728,7 +3787,7 @@
             <td>${dash(x.toBank)}</td><td>${dash(x.toConcern)}</td>
             <td style="text-align:right">${fmt(x.amount)}</td>
             <td style="color:${x.matched ? '#059669' : '#dc2626'};font-weight:600">${x.matched ? 'Matched' : 'Unmatched'}</td>
-            <td>${esc(x.matchDate || '—')}</td><td class="muted">${esc(x.reason || '')}</td></tr>`).join('')}</tbody></table></div>`
+            <td>${esc(x.matchDate || '-')}</td><td class="muted">${esc(x.reason || '')}</td></tr>`).join('')}</tbody></table></div>`
           : '<div class="muted">No sister concern or interbank transfer entries found.</div>'}
       </div>`;
   }
@@ -3753,8 +3812,8 @@
           <button type="button" class="btn ghost" id="rcClear">Clear checks</button>
         </div>
         <div class="kpis" style="margin-bottom:12px">
-          <div class="kpi"><span class="muted">Checked</span><b>${chk.length} · ${fmtCompact(sumOf(chk, 'dr') + sumOf(chk, 'cr'))}</b></div>
-          <div class="kpi"><span class="muted">Unchecked</span><b>${unc.length} · ${fmtCompact(sumOf(unc, 'dr') + sumOf(unc, 'cr'))}</b></div>
+          <div class="kpi"><span class="muted">Checked</span><b>${chk.length} . ${fmtCompact(sumOf(chk, 'dr') + sumOf(chk, 'cr'))}</b></div>
+          <div class="kpi"><span class="muted">Unchecked</span><b>${unc.length} . ${fmtCompact(sumOf(unc, 'dr') + sumOf(unc, 'cr'))}</b></div>
           <div class="kpi"><span class="muted">Debit (all)</span><b>${fmtCompact(sumOf(all, 'dr'))}</b></div>
           <div class="kpi"><span class="muted">Credit (all)</span><b>${fmtCompact(sumOf(all, 'cr'))}</b></div>
         </div>
@@ -3832,9 +3891,9 @@
   function theadHtml(ctx, cols) {
     return `<tr>${cols.map((c) => {
       const on = !!ctx.F[c.key] || ctx.S.key === c.key;
-      const arrow = ctx.S.key === c.key ? (ctx.S.dir > 0 ? ' ▲' : ' ▼') : '';
+      const arrow = ctx.S.key === c.key ? (ctx.S.dir > 0 ? ' ^' : ' v') : '';
       return `<th class="${c.num ? 'num' : ''}" style="white-space:nowrap">${esc(c.label)}${arrow}
-        <button type="button" data-cf="${c.key}" title="Filter / sort" style="border:0;background:transparent;cursor:pointer;color:${on ? '#2563eb' : 'inherit'};opacity:${on ? 1 : 0.55};margin-left:4px;font-size:11px;padding:0 3px">${on ? '⧩' : '▾'}</button></th>`;
+        <button type="button" data-cf="${c.key}" title="Filter / sort" style="border:0;background:transparent;cursor:pointer;color:${on ? '#2563eb' : 'inherit'};opacity:${on ? 1 : 0.55};margin-left:4px;font-size:11px;padding:0 3px">${on ? '' : ''}</button></th>`;
     }).join('')}</tr>`;
   }
 
@@ -3871,10 +3930,10 @@
     pop.innerHTML = `
       <div style="font-weight:700;margin-bottom:8px">Filter: ${esc(def.label)}</div>
       <div class="row" style="gap:6px;margin-bottom:8px">
-        <button type="button" class="btn ghost" data-cp-sort="1" style="padding:5px 9px;font-size:12px">A → Z</button>
-        <button type="button" class="btn ghost" data-cp-sort="-1" style="padding:5px 9px;font-size:12px">Z → A</button>
+        <button type="button" class="btn ghost" data-cp-sort="1" style="padding:5px 9px;font-size:12px">A -> Z</button>
+        <button type="button" class="btn ghost" data-cp-sort="-1" style="padding:5px 9px;font-size:12px">Z -> A</button>
       </div>
-      <input id="cpSearch" placeholder="Search values…" style="width:100%;margin-bottom:8px">
+      <input id="cpSearch" placeholder="Search values..." style="width:100%;margin-bottom:8px">
       <div class="row" style="gap:6px;margin-bottom:6px">
         <button type="button" class="btn ghost" id="cpAll" style="padding:4px 9px;font-size:12px">Select all</button>
         <button type="button" class="btn ghost" id="cpNone" style="padding:4px 9px;font-size:12px">Clear</button>
@@ -3938,7 +3997,7 @@
   function openConcernBanksPopup(concern) {
     const banks = state.banks.filter((b) => norm(b.concern) === concern);
     const others = settingsConcernNames().filter((c) => c !== concern);
-    openModal(`🏦 ${esc(concern)} — Bank Accounts (${banks.length})`, `
+    openModal(`${esc(concern)} - Bank Accounts (${banks.length})`, `
       <div class="row" style="justify-content:flex-end;margin-bottom:10px"><button type="button" class="btn" id="cbAdd">+ Add Bank to this Concern</button></div>
       ${banks.length ? `<div style="overflow:auto;max-height:60vh"><table>
         <thead><tr><th>Ledger</th><th>Bank Name</th><th>A/C No.</th><th>Branch</th><th>Move to Concern</th><th>Actions</th></tr></thead>
@@ -3948,15 +4007,15 @@
             <td><b>${esc(k)}</b></td><td>${esc(b.bankName || '')}</td><td>${esc(b.acNo || '')}</td><td>${esc(b.branch || '')}</td>
             <td><div class="row" style="gap:4px;flex-wrap:nowrap">
               <select data-cb-sel="${esc(k)}" style="max-width:170px">
-                <option value="__pick">Select…</option>
+                <option value="__pick">Select...</option>
                 ${others.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
                 <option value="">Unassigned</option>
               </select>
               <button type="button" class="btn ghost" data-cb-move="${esc(k)}" style="padding:4px 8px;font-size:12px">Move</button>
             </div></td>
             <td style="white-space:nowrap">
-              <button type="button" class="btn ghost" data-cb-edit="${esc(k)}" style="padding:4px 8px;font-size:12px">✏ Edit</button>
-              <button type="button" class="del" data-cb-del="${esc(k)}">✕ Delete</button>
+              <button type="button" class="btn ghost" data-cb-edit="${esc(k)}" style="padding:4px 8px;font-size:12px"> Edit</button>
+              <button type="button" class="del" data-cb-del="${esc(k)}">x Delete</button>
             </td></tr>`;
         }).join('')}</tbody></table></div>`
         : '<div class="muted">No bank accounts under this concern.</div>'}
@@ -4001,11 +4060,11 @@
     });
   }
 
-  /* ================= DELETE GATE: CONFIRM → AUTHORIZATION ================= */
+  /* ================= DELETE GATE: CONFIRM -> AUTHORIZATION ================= */
   // Step 1: confirmation popup. Step 2: signed-in user's password. Only then onOk runs.
   function confirmThenAuthorize(message, onOk) {
     if (!isAdminUser()) { toast('Only admin can delete. Operator can edit, viewer can only view.', true); return; }
-    openModal('⚠ Confirm Delete', `
+    openModal('Confirm Delete', `
       <p style="margin:0 0 14px">${esc(message)}</p>
       <div class="row end" style="gap:8px">
         <button type="button" class="btn ghost" id="dcNo">No, keep it</button>
@@ -4016,7 +4075,7 @@
   }
 
   function requireDeleteAuth(message, onOk) {
-    openModal('🔐 Authorization Required', `
+    openModal('Authorization Required', `
       <p style="margin:0 0 10px">${esc(message)}</p>
       <label>Enter your password to authorize<input id="daPass" type="password" autocomplete="off"></label>
       <div class="row end" style="gap:8px;margin-top:12px">
@@ -4048,7 +4107,7 @@
     const msg = (prof ? `Delete bank account "${key}"` : `Delete unlisted account "${key}"`)
       + ` and its ${cnt} entr${cnt === 1 ? 'y' : 'ies'}? This cannot be undone.`;
     confirmThenAuthorize(msg, () => {
-      withOkLoader('Deleting Bank Account', `${key} · ${cnt} ENTRIES`, async () => {
+      withOkLoader('Deleting Bank Account', `${key} . ${cnt} ENTRIES`, async () => {
         state.banks = state.banks.filter((b) => norm(b.ledger) !== key);
         state.entries = state.entries.filter((r) => norm(r.ledger) !== key);
         rebuildBankMap();
@@ -4077,7 +4136,7 @@
   }
 
   /* ================= EXCEL-STYLE FILTER FOR EVERY TABLE ================= */
-  // Works on any rendered <table>: header ▾ opens the same filter popup (sort, search, value checklist).
+  // Works on any rendered <table>: header  opens the same filter popup (sort, search, value checklist).
   // Entry table and Data Delete popup have their own record-based filter, so they are skipped here.
   const tblState = new Map();
   const TF_SKIP = /^(actions?|move to concern|)$/i;
@@ -4124,7 +4183,7 @@
     }
     table.querySelectorAll('thead th [data-tf]').forEach((btn) => {
       const on = !!st.F[btn.dataset.tf] || st.S.key === btn.dataset.tf;
-      btn.textContent = on ? '⧩' : '▾';
+      btn.textContent = on ? '*' : 'v';
       btn.style.opacity = on ? '1' : '0.55';
       btn.style.color = on ? '#2563eb' : 'inherit';
     });
@@ -4158,7 +4217,7 @@
       btn.type = 'button';
       btn.dataset.tf = 'c' + i;
       btn.title = 'Filter / sort';
-      btn.textContent = '▾';
+      btn.textContent = 'v';
       btn.style.cssText = 'border:0;background:transparent;cursor:pointer;color:inherit;opacity:.55;margin-left:4px;font-size:11px;padding:0 3px';
       th.appendChild(btn);
       btn.onclick = (e) => { e.stopPropagation(); openTfPopup(table, key, 'c' + i, btn); };
@@ -4178,7 +4237,7 @@
   }
 
   function openGuideModal() {
-    openModal('📖 Quick User Guide', `
+    openModal('Quick User Guide', `
       <div class="guide-step"><b>1. Data Entry &amp; Import</b><span>Add manually or paste directly from Excel, or upload .xlsx / .csv / .pdf files. Large files process smoothly in background chunks.</span></div>
       <div class="guide-step"><b>2. Bank Identify &amp; Setup</b><span>Map each Bank Ledger to its Concern, Account Number, and Bank Name so Consolidated &amp; Concern-wise reports group accurately.</span></div>
       <div class="guide-step"><b>3. Head Posting &amp; Cross-Check</b><span>Analyze Debit or Credit by Posting Head and verify Interbank / Sister Concern transfers automatically.</span></div>
@@ -4189,10 +4248,10 @@
   function openNotificationsModal() {
     const unid = Array.from(new Set(state.entries.map((r) => norm(r.ledger)).filter((l) => l && !getBankProfile(l))));
     const unmatched = computeTransferCrossCheck(getFilteredEntries()).filter((x) => !x.matched);
-    openModal('🔔 System Alerts', `
+    openModal('System Alerts', `
       <div class="guide-step"><b>Unidentified Bank Ledgers (${unid.length})</b><span>${unid.length ? esc(unid.slice(0, 8).join(', ')) : 'None'}</span></div>
-      <div class="guide-step"><b>Unmatched Interbank / Sister Transfers (${unmatched.length})</b><span>${unmatched.length ? 'Open Head Posting → Cross-Check to review.' : 'All transfers matched!'}</span></div>
-      <div class="row end"><button type="button" class="btn" id="notifIdBtn">🏦 Identify Banks</button></div>
+      <div class="guide-step"><b>Unmatched Interbank / Sister Transfers (${unmatched.length})</b><span>${unmatched.length ? 'Open Head Posting -> Cross-Check to review.' : 'All transfers matched!'}</span></div>
+      <div class="row end"><button type="button" class="btn" id="notifIdBtn">Identify Banks</button></div>
     `);
     $('notifIdBtn').onclick = openBankIdentifyModal;
   }
@@ -4452,12 +4511,12 @@
     });
 
     window.addEventListener('online', () => {
-      if (window.BPASync) window.BPASync.updateBadge('☁ Drive Ready', 'ok');
+      if (window.BPASync) window.BPASync.updateBadge('Drive Ready', 'ok');
       updateHeaderBadges();
       if (cloudOn()) queueRemoteSync(1500);
     });
     window.addEventListener('offline', () => {
-      if (window.BPASync) window.BPASync.updateBadge('📴 Offline Mode', 'warn');
+      if (window.BPASync) window.BPASync.updateBadge('Offline Mode', 'warn');
       updateHeaderBadges();
     });
   }
@@ -4554,7 +4613,7 @@
       return toast('Cannot read this file: ' + (err.message || err), true);
     }
     if (!T || T.notRecognized || !(T.has.entries || T.has.banks || T.has.concerns || T.has.heads)) {
-      return toast('Not a Bank Posting backup. For plain statement data use Data Entry → import.', true);
+      return toast('Not a Bank Posting backup. For plain statement data use Data Entry -> import.', true);
     }
     showRestorePreview(file, T);
   }
@@ -4563,9 +4622,9 @@
     const dupIdx = T.has.entries ? BPABackup.findDuplicates(T.entries) : [];
     const bankConcern = new Map((T.has.banks ? T.banks : state.banks).map((b) => [norm(b.ledger), norm(b.concern)]));
     const loose = T.has.entries ? new Set(T.entries.filter((e) => !bankConcern.get(norm(e.ledger))).map((e) => norm(e.ledger))) : new Set();
-    const row = (label, inFile, has, cur) => `<tr><td>${label}</td><td class="num">${has ? inFile.toLocaleString() : '—'}</td><td class="num">${cur.toLocaleString()}</td><td>${has ? 'Replace' : 'Keep as is'}</td></tr>`;
-    openModal('📂 Restore Backup', `
-      <p class="muted" style="margin-top:0">${esc(file.name)}${T.legacy ? ' · older backup format (auto-converted)' : ''}</p>
+    const row = (label, inFile, has, cur) => `<tr><td>${label}</td><td class="num">${has ? inFile.toLocaleString() : '-'}</td><td class="num">${cur.toLocaleString()}</td><td>${has ? 'Replace' : 'Keep as is'}</td></tr>`;
+    openModal('Restore Backup', `
+      <p class="muted" style="margin-top:0">${esc(file.name)}${T.legacy ? ' . older backup format (auto-converted)' : ''}</p>
       <div class="tablewrap"><table>
         <thead><tr><th>Section</th><th class="num">In file</th><th class="num">Now in app</th><th>Action</th></tr></thead>
         <tbody>
@@ -4575,8 +4634,8 @@
           ${row('Posting Heads', T.heads.length, T.has.heads, state.heads.length)}
         </tbody>
       </table></div>
-      ${loose.size ? `<p class="neg" style="font-size:12.5px;margin:10px 0 0">${loose.size} ledger(s) have no concern assigned yet (${esc(Array.from(loose).slice(0, 4).join(', '))}${loose.size > 4 ? ' …' : ''}). Assign them later in Bank Setup.</p>` : ''}
-      ${T.notes.map((n) => `<p class="muted" style="font-size:12.5px;margin:8px 0 0">• ${esc(n)}</p>`).join('')}
+      ${loose.size ? `<p class="neg" style="font-size:12.5px;margin:10px 0 0">${loose.size} ledger(s) have no concern assigned yet (${esc(Array.from(loose).slice(0, 4).join(', '))}${loose.size > 4 ? ' ...' : ''}). Assign them later in Bank Setup.</p>` : ''}
+      ${T.notes.map((n) => `<p class="muted" style="font-size:12.5px;margin:8px 0 0">- ${esc(n)}</p>`).join('')}
       <div style="margin-top:12px;display:grid;gap:8px">
         ${dupIdx.length ? `<label class="checkpill"><input type="checkbox" id="rsDedupe"> Remove ${dupIdx.length.toLocaleString()} exact duplicate entries</label>` : ''}
         ${state.entries.length ? '<label class="checkpill"><input type="checkbox" id="rsSafety" checked> Download my current data (JSON) before restoring</label>' : ''}
@@ -4637,7 +4696,7 @@
   async function boot() {
     await loadInitialState();
     bindEvents();
-    if (!navigator.onLine && window.BPASync) window.BPASync.updateBadge('📴 Offline Mode', 'warn');
+    if (!navigator.onLine && window.BPASync) window.BPASync.updateBadge('Offline Mode', 'warn');
     try { localStorage.removeItem('bpa_session_uid'); } catch (_) {}
 
     const tok = ssGet(SS_TOK) || '';
@@ -4650,7 +4709,7 @@
       const msg = String((err && err.message) || err);
       const offline = !navigator.onLine || /fetch|network|Failed|abort|offline|timed|CONNECT|Unexpected|JSON/i.test(msg);
       if (offline && state.cachedUser) {
-        toast('Offline — last saved data dekhacchi. Online hole automatic sync hobe.');
+        toast('Offline - last saved data dekhacchi. Online hole automatic sync hobe.');
         await enterApp(state.cachedUser);
         return;
       }
